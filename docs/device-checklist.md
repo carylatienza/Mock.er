@@ -4,7 +4,7 @@ What automated tests cannot confirm. **Nothing here has been done yet.** About 1
 
 ## Already tested automatically
 
-The full flow passes in Edge 159, Firefox 162, and WebKit 27.2 (the engine behind Safari), all on one Windows laptop. Flat colours in the exports were identical in all three.
+The full flow passes in Edge 159, Firefox 162, and WebKit 27.2 (the engine behind Safari), all on one Windows laptop. The one exception is the freeze test, which cannot run in WebKit on Windows. Flat colours in the exports were identical in all three.
 
 That is not the same as real devices. Safari on a Mac or iPhone uses different graphics hardware, and the phone tests only imitated a phone.
 
@@ -22,7 +22,7 @@ That is not the same as real devices. Safari on a Mac or iPhone uses different g
 Use the same design on every device.
 
 1. [ ] Open the app. The blank jersey appears within a few seconds.
-2. [ ] Upload a design. On a phone, choose it from Photos.
+2. [ ] Upload a design. On a phone, choose it from Photos. The page does not freeze while it works. **Safari matters most here**, because the freeze fix could not be tested in its engine.
 3. [ ] The preview shows a clean cut-out.
 4. [ ] Drag the jersey. It follows smoothly, and the page does not scroll.
 5. [ ] On a phone, pinch to zoom. Only the jersey zooms.

@@ -130,6 +130,8 @@ Problems hit while building v1, in plain language. Newest last. Task numbers ref
 
 **Fix:** type checks skip `out/`.
 
+**Watch for:** older branches do not have this fix. After switching from `build/phase-5` to an earlier one, delete `out/` before building.
+
 ## 19. Firefox seemed to ignore the upload button
 
 **What happened:** the keyboard test failed in Firefox because no file picker opened.
@@ -139,3 +141,23 @@ Problems hit while building v1, in plain language. Newest last. Task numbers ref
 **Fix:** the Firefox test checks for that permission instead.
 
 **Watch for:** this is worth one real key press in Firefox. It is on the [device checklist](./device-checklist.md).
+
+## 20. Two tests passed here and failed in CI
+
+**What happened:** the Phase 4 checks for "uploading does not freeze the page" and "nothing is drawn while nothing changes" failed on GitHub.
+
+**Why:** GitHub's computers have no graphics card, so they draw the jersey with the processor. That alone blocked the page for about 370 ms, with or without the background worker, and it was still drawing when the second test began counting. The app was fine. The tests were measuring the machine.
+
+**Fix:** the first test now checks that the page never reads the image itself, and compares times only on a real computer. The second waits until a full second is silent. Both pass with software drawing, and both still fail when the bug they guard against is put back.
+
+**Watch for:** on a computer without a working graphics card, the app will still pause briefly while it draws. That is not covered by the speed figures in the build log.
+
+## 21. The freeze fix does not run in WebKit on Windows
+
+**What happened:** the stricter test from problem 20 showed that WebKit was doing the image work on the page, not in the background. The older test was skipped there, so it had hidden this.
+
+**Why:** the background worker needs a feature called `OffscreenCanvas`, which WebKit's Windows build [leaves out](https://bugs.webkit.org/show_bug.cgi?id=314113). Safari has had it since [version 16.4](https://www2.webkit.org/show_bug.cgi?id=263010), the oldest version [our styling supports](https://tailwindcss.com/docs/compatibility). So real Safari should use the worker, but nobody has confirmed it.
+
+**Fix:** none needed in the app. It already falls back to doing the work on the page, and uploads still succeed. The test now skips only when the feature is missing.
+
+**Watch for:** check this on a real Mac or iPhone. It is step 2 of the [device checklist](./device-checklist.md).

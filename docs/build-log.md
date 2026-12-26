@@ -10,7 +10,7 @@ Entries before 2026-12-26 were reconstructed from commit messages. Their "Checke
 
 **Built / Fixed:** tasks 5.1, 5.3, 5.4, and P-7. Static build, security headers for three common hosts, icons, sharing image, "not found" and error pages, and a device checklist. Every document now matches the code.
 
-**Checked:** 34 of 34 unit tests and 20 of 20 browser tests in Edge, under the real security headers. The same browser tests pass in Firefox 162 and WebKit 27.2, except the freeze test, which only Chromium can measure. Flat colours in the exports are identical in all three.
+**Checked:** 34 of 34 unit tests and 20 of 20 browser tests in Edge, under the real security headers. The same 20 pass in Firefox 162. In WebKit 27.2, 19 pass and the freeze test is skipped, because WebKit for Windows lacks a feature it needs. Flat colours in the exports are identical in all three.
 
 **Left open:** everything that needs people. The list is in [handoff.md](./handoff.md).
 

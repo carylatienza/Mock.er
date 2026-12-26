@@ -198,30 +198,41 @@ test('with reduced motion, the camera jumps', async () => {
   });
 });
 
-/** The longest time the page could not respond, in ms, while `run` was going on. */
-async function longestFreeze(page, run) {
+/** Uploads once, and reports how the page itself was kept busy. */
+async function uploadLoad(page) {
   await page.evaluate(() => {
     window.tasks = [0];
-    new PerformanceObserver((list) => window.tasks.push(...list.getEntries().map((e) => e.duration))).observe({ type: 'longtask' });
+    if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+      new PerformanceObserver((list) => window.tasks.push(...list.getEntries().map((e) => e.duration))).observe({ type: 'longtask' });
+    }
+    window.reads = 0;
+    const real = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (...args) { window.reads++; return real.apply(this, args); };
   });
-  await run();
+  await upload(page, fixture('tank'));
   await page.waitForTimeout(500);
-  return page.evaluate(() => Math.max(...window.tasks));
+  return page.evaluate(() => ({ freeze: Math.max(...window.tasks), reads: window.reads }));
 }
 
-// Only Chromium can report freezes.
-const measures = (process.env.BROWSER ?? 'chromium') === 'chromium';
-test('uploading does not freeze the page', { skip: !measures }, async () => {
-  let withWorker, without;
+test('uploading does not freeze the page', async (t) => {
+  let worker, fallback;
   await withPage(DESKTOP, async (page) => {
-    withWorker = await longestFreeze(page, () => upload(page, fixture('tank')));
+    // Playwright's WebKit for Windows is built without it. Safari has had it since 16.4.
+    if (await page.evaluate(() => typeof OffscreenCanvas === 'undefined')) return t.skip('no canvas in workers here');
+    worker = await uploadLoad(page);
   });
+  if (!worker) return;
   await withPage(DESKTOP, async (page) => {
     await page.evaluate(() => { delete window.Worker; });
-    without = await longestFreeze(page, () => upload(page, fixture('tank')));
+    fallback = await uploadLoad(page);
   });
-  // Compared with doing the same work on the page, so the speed of the machine does not matter.
-  assert.ok(withWorker < without / 3, `froze for ${withWorker} ms, against ${without} ms without the worker`);
+  assert.equal(worker.reads, 0, 'the page read the image itself instead of leaving it to the worker');
+  assert.ok(fallback.reads > 0, 'the check itself saw no reading');
+  // Without a graphics card, as in CI, drawing blocks the page for longer than the image work
+  // does, so times only mean something on a real computer. Only Chromium reports them.
+  if (!process.env.CI && fallback.freeze > 0) {
+    assert.ok(worker.freeze < fallback.freeze / 3, `froze for ${worker.freeze} ms, against ${fallback.freeze} ms without the worker`);
+  }
 });
 
 test('uploads still work when the worker cannot start', async () => {
@@ -243,18 +254,23 @@ test('nothing is drawn while nothing changes', async () => {
   await withPage(DESKTOP, async (page) => {
     await upload(page, fixture('tank'));
     await goTo(page, 'Back');
-    await page.waitForTimeout(1500); // a slow machine may still be finishing the turn
     const draws = await page.evaluate(async () => {
       let n = 0;
       for (const name of ['drawArrays', 'drawElements']) {
         const real = WebGL2RenderingContext.prototype[name];
         WebGL2RenderingContext.prototype[name] = function (...args) { n++; return real.apply(this, args); };
       }
-      await new Promise((r) => setTimeout(r, 1000));
-      const idle = n;
+      // A slow machine needs a while to finish the last turn. After that, a whole second must be silent.
+      let idle;
+      for (let i = 0; i < 15 && idle !== 0; i++) {
+        const before = n;
+        await new Promise((r) => setTimeout(r, 1000));
+        idle = n - before;
+      }
+      const settled = n;
       document.querySelector('[aria-label=View] button').click();
       await new Promise((r) => setTimeout(r, 600));
-      return { idle, turning: n - idle };
+      return { idle, turning: n - settled };
     });
     assert.equal(draws.idle, 0);
     assert.ok(draws.turning > 0, 'the check itself saw no drawing');

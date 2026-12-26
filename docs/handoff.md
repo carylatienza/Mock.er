@@ -67,6 +67,7 @@ Afterwards, protect `main` so that CI must pass, and delete `dev`, `v1-jersey-wr
 - **The seam measurements belong to one model.** A new `jersey.glb` needs its own numbers in `panels.ts`.
 - **Keep the jersey texture `NoColorSpace`.** sRGB looks the same and is six times slower.
 - **Never load anything from another site.** The security headers block it, including drei's `<Environment preset>`.
+- **Delete `out/` before building an older branch.** Only `build/phase-5` knows to skip it.
 - **Next.js 16 differs from most tutorials.** Read the guides in `node_modules/next/dist/docs/`, as `AGENTS.md` says.
 - **`next dev` rewrites part of `AGENTS.md`.** Put your own rules outside the marked block.
 

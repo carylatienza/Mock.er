@@ -81,7 +81,7 @@ const SEG_A_SIDE = 20; // per 50-degree side flank
 const SEG_SLEEVE_A = 24; // around the sleeve tube
 const SEG_SLEEVE_L = 12; // along it
 // Triangles: front 5120 + back 2560 + sides 1600x2 + sleeves 576x2 + hem cap 96
-// => 12,224 total, well under the ~50k ceiling in the PRD.
+// => 12,128 total, well under the ~50k ceiling in the PRD.
 
 /** Superellipse ring radius at `theta`, measured from +Z (front centre) toward +X. */
 function ringRadius(theta: number): number {

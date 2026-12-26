@@ -1,7 +1,7 @@
 # Mock.er
 
 A 3D jersey mockup generator for teamwear designers. Upload flat jersey artwork, get a
-rotatable 3D basketball jersey you can export angles from.
+rotatable 3D jersey you can export angles from.
 
 100% client-side. No backend, no database, no accounts, no per-render cost — the mesh, the
 texture pipeline, and the PNG export all run in the browser.
@@ -24,15 +24,17 @@ npm run dev
 ```
 
 ```bash
-npm run build
-npm start
+npm run check   # types, lint, tests, and build: run before every pull request
+npm start       # serve the build
 ```
+
+Needs Node 22.18 or newer, because the tests run TypeScript directly.
 
 ## How it works
 
-The mesh is generated procedurally in `src/lib/jersey.ts` — one parametric torso surface sliced
-into four indexed panels (front, back, left, right), each mapped to a fixed quadrant of a 2048²
-texture canvas. That UV contract is the interface everything downstream is written against.
+The garment is `public/jersey.glb` when that file is present, and a mesh generated in
+`src/lib/jersey.ts` when it is not. Either way the surface is divided into four panels (front, back,
+left, right), each mapped to a fixed quadrant of a 2048² texture canvas. That UV contract is the interface everything downstream is written against.
 
 The texture pipeline is three stages: **isolate** (`src/lib/segment.ts`) pulls the garment out of
 the upload via alpha or border flood-fill; **wrap** (`src/lib/warp.ts`) builds a per-column

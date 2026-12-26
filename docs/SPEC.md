@@ -41,7 +41,7 @@ Cut deliberately. Each is additive later; none rescues a bad render.
 | Real 3D mesh, UV-mapped — not AI image generation | Generative models warp logos and numbers. Fatal for a client proof. |
 | three.js in the browser, no server rendering | Zero per-render cost. A paid product can't afford $2/render. |
 | Invisible mannequin (garment alone, no body) | No pose rig, no body-type questions, no likeness licensing. It's what product shots use anyway. |
-| Mesh is generated procedurally in code (`src/lib/jersey.ts`), not sourced | Authoring the geometry means authoring the UVs — the front/back/side islands are exact by construction instead of reverse-engineered from someone else's unwrap, and the whole texture pipeline depends on those islands existing. Also unblocks the build with zero licensing risk. A real `.glb` remains the upgrade path and swaps in behind that one module, provided it honors the UV contract. |
+| Garment model `public/jersey.glb` is used when present. The mesh generated in code (`src/lib/jersey.ts`) is the fallback | Authoring the geometry means authoring the UVs — the front/back/side islands are exact by construction instead of reverse-engineered from someone else's unwrap, and the whole texture pipeline depends on those islands existing. Also unblocks the build with zero licensing risk. A `.glb` supplies shape only: `loadMesh.ts` discards its UVs and applies this contract instead. **Updated 2026-12-26:** the model's licence is unproven, see [THIRD_PARTY.md](../THIRD_PARTY.md). |
 | AI-generated mesh (e.g. Meshy) rejected | Ships baked textures and a single auto-unwrapped atlas. Baked textures are already ruled out, and one atlas makes panel-aware texturing impossible. |
 | Back panel is derived, and labeled "derived" in the UI | Single-image input means the back is unknown. An invented back that silently ships to a client is the failure mode that gets blamed on us. |
 | Side panels auto-filled from extracted base color, with override swatch | Covers ~90% of real teamwear with zero extra uploads. |
@@ -81,7 +81,7 @@ Nothing. v1 ships with zero downloaded assets and zero licensing risk.
 
 | Asset | v1 | Upgrade path |
 |---|---|---|
-| Basketball jersey mesh | Generated procedurally (`src/lib/jersey.ts`) | Licensed or commissioned `.glb` honoring the UV contract below |
+| Jersey mesh | `public/jersey.glb`, a T-shirt shape, with the generated mesh as fallback | Licensed or commissioned `.glb` honoring the UV contract below |
 | Studio lighting | Three-point lights + contact shadows | `.hdr` in `public/` via `<Environment files>` |
 | Fabric normal | Generated procedurally | CC0 normal + roughness maps (ambientCG, Poly Haven) |
 

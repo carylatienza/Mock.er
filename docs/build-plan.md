@@ -192,7 +192,7 @@ An MIT licence only counts if the person granting it owned the model. The file n
 
 It can be used privately for the go/no-go while this is open. It cannot be in a public release.
 
-**Done when:** `public/models/README.txt` names the author, the licence, and a link that proves both.
+**Done when:** `THIRD_PARTY.md` names the author, the licence, and a link that proves both.
 
 ### 1.2 Collect real artwork
 

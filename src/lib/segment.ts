@@ -9,7 +9,8 @@ export type Mask = {
 // ponytail: border flood-fill is not segmentation. It works on the flat-backdrop
 // product shot it was written for and fails on busy, textured or gradient
 // backgrounds, and on garments whose own colour touches the frame edge. Upgrade
-// path when that starts biting: an ML matting model (MODNet / RMBG onnxruntime-web).
+// path when that starts biting: an ML matting model with a commercial licence, such as
+// MODNet. Not RMBG: its licence is non-commercial. See docs/AI-Architecture.md.
 // 40/channel was loose enough to call near-white artwork "backdrop". Real flat
 // backdrops vary by only a few levels; this still absorbs JPEG noise.
 const TOL2 = 26 * 26 * 3;   // squared RGB distance from the backdrop reference

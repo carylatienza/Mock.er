@@ -1,596 +1,667 @@
 # Mock.er build plan
 
-Everything from today's code to a public v1. Written 2026-12-26 against `dev` at `0125fd6`.
+The full path from `dev` at `0125fd6` to a finished v1. Updated 2026-12-26.
 
-It continues PRD §12: steps 1 to 8 are built, but step 4 ("Look at it") has not passed. IDs such as A-02 refer to [audit.md](./audit.md); N-1 to N-5 are [new findings](#new-findings) from writing this plan. Record finished work in [build-log.md](./build-log.md).
+It continues PRD §12: all eight steps there are built, but step 4 ("Look at it") has not passed. IDs such as A-02 refer to [audit.md](./audit.md). IDs such as P-1 are [new findings](#new-findings) from writing this plan. Record finished work in [build-log.md](./build-log.md).
 
 ## The plan in one minute
 
-| Phase | Result | Gate to leave it |
+| Phase | Outcome | Gate to leave it |
 |---|---|---|
-| [0. Foundation](#phase-0-foundation) | One healthy branch with CI | A fresh clone of `main` passes every check |
-| [1. Render](#phase-1-a-render-a-client-would-accept) | Artwork sits correctly on a real garment | **Go/no-go: a designer would send it to a client** |
-| [2. Trust](#phase-2-output-people-can-trust) | No export misleads, no failure is silent | Every export and warning check passes |
-| [3. Interface](#phase-3-the-interface) | The approved design, usable by anyone | Full flow by keyboard and at 390 px |
-| [4. Speed and coverage](#phase-4-speed-and-coverage) | Uploads never freeze the page | No blocking task over 50 ms |
-| [5. Ship](#phase-5-ship) | Public site | Release checklist passes on real devices |
-| [6. After v1](#phase-6-after-v1) | Next features, chosen on evidence | |
+| [0. One healthy codebase](#phase-0-one-healthy-codebase) | One branch, safe dependencies, automatic checks | A fresh clone of `main` passes CI |
+| [1. A render a client would accept](#phase-1-a-render-a-client-would-accept) | Artwork sits on a real garment without distortion | **Go/no-go with real designers** |
+| [2. Output people can trust](#phase-2-output-people-can-trust) | Every guess is labelled, every failure explained | No export hides a derived back |
+| [3. The interface](#phase-3-the-interface) | The light layout, usable by keyboard and on a phone | Full flow by keyboard and at 390 px |
+| [4. Speed and coverage](#phase-4-speed-and-coverage) | No freeze on upload, tests that catch bad renders | No blocking task over 50 ms |
+| [5. Ship it](#phase-5-ship-it) | A public address designers can open | Release checklist complete |
+| [6. v1 exit review](#phase-6-v1-exit-review) | A decision on what comes next | Every PRD §13 criterion met |
 
 ```mermaid
 flowchart LR
-  P0[0 Foundation] --> P1[1 Render]
-  P0 --> P2[2 Trust]
+  P0[0 Codebase] --> P1[1 Render]
+  L[Garment licence] --> P1
+  D[Real artwork] --> G
   P1 --> G{Go / no-go}
-  G -->|Pass| P3[3 Interface]
-  G -->|Fail| M[Fix the cause<br/>and test again]
-  M --> G
-  P2 --> P3
-  P3 --> P4[4 Speed]
-  P4 --> P5[5 Ship]
+  G -- Go --> P2[2 Trust]
+  G -- No --> C[Commission a jersey] --> P1
+  P2 --> P3[3 Interface]
+  P2 --> P4[4 Speed]
+  P3 --> P5[5 Ship]
+  P4 --> P5
+  P5 --> P6[6 Exit review]
 ```
 
-**Two rules**
+**Phase 1 decides whether the product works.** Do not start Phase 3 until it passes. Phases 3 and 4 can run side by side.
 
-1. Phase 1 decides whether the product works at all. Do not start Phase 3 until it passes.
-2. Phase 2 can run beside Phase 1. They share only `texture.ts` and `Viewer.tsx`, so merge often.
+**Start two things today**, because they wait on other people: the garment licence (1.1) and real artwork (1.2).
 
-Sizes (S, M, L) compare tasks with each other. They are not time estimates.
+Sizes are relative: **S** is one or two files, **M** is several files with tests, **L** crosses modules or needs a few rounds of looking and adjusting.
 
-## Why we think Phase 1 will work
+## What has already been tried
 
-The Phase 1 fixes were prototyped in a scratch copy and rendered in a browser. Nothing in this repository was changed.
+The riskiest steps were rehearsed in throwaway copies before being written down. Nothing in `src/` has changed.
 
-![Prototype on main's model: front, three-quarter, right, and back views](./images/plan-prototype.jpg)
+![The Phase 1 prototype from the front, 3/4, right, and back](./images/plan-prototype.jpg)
 
-Compare it with the [same kind of artwork today](./images/audit-front.jpg).
+*The Phase 1 prototype. Compare it with [the same garment file today](./images/audit-glb-front.jpg).*
 
-| Measured | Today | Prototype |
-|---|---|---|
-| Bend in a level chest band at mid-height, as a share of garment height | 10.1% | 0% |
-| Artwork width at the centre of the chest, against true | 67% | 100% |
-| Jagged panel edges | Yes | None at the side seams, small steps at the shoulder |
-| False ribbing | Yes | Gone |
+| Rehearsed | Result |
+|---|---|
+| Merge `dev` into `main` (0.4) | Works. Two conflicts, both settled by taking `dev`'s version |
+| Next.js 16.5.3 and `npm audit fix` (0.2) | 0 vulnerabilities. Build, typecheck, lint, and 4 of 4 tests pass |
+| Static export (5.1) | Builds to a 1.9 MB folder, before adding the garment file |
+| New height rule (1.3) | By calculation, bands below the yoke are exactly level. They bend by up to 13% of garment height today |
+| Splitting the garment along its seams (1.4) | Clean panel edges, no stripes on the sleeves |
+| Matching the garment to the artwork (1.5) | Works on both meshes |
 
-The first two rows are calculated for the generated mesh with a sleeveless outline. The others are judged by eye on `main`'s model.
-
-**What it does not prove:** it used clean made-up artwork, one model, and software rendering. It also left out the side panels behind the side seam, which the real build must keep (task 1.6). Lettering near the side seam still shows on the back (task 2.3).
+**The prototype is a proof, not finished code.** Known gaps: it has no side panels (the back runs from seam to seam), stripes step slightly at the shoulder, and it was only tried with two made-up designs in software rendering.
 
 ## New findings
 
+These are not in the audit. The first two change the fixes it recommends.
+
 | ID | Finding | Handled in |
 |---|---|---|
-| N-1 | The audit's fix for A-02 folds the mesh at the armhole if it reuses today's easing curve and 28% yoke. A straight-line version never folds | 1.4 |
-| N-2 | Fixing A-03 alone swaps a squeeze for a stretch. Width and height are fitted separately, so the test artwork came out 39% too wide on the generated mesh and about 15% too narrow on `main`'s model | 1.7 |
-| N-3 | Sleeves break the fit twice. On the mesh, they are squashed into the edge of the front panel. In the artwork, drawn sleeves count as body width and shrink the design | 1.5, 1.6 |
-| N-4 | Colours are off. White artwork (244, 241, 234) renders as (208, 207, 204), and navy (20, 33, 61) as (16, 23, 43). Changing the tone mapping alone does not fix it | 1.8 |
-| N-5 | The model's origin is unknown. It is the same file as `models/shirt.glb` in [mini-jersey-studio](https://github.com/FrancescoCastaldi/mini-jersey-studio), whose code is MIT, but its README names no model author. Our public repository already contains the file | 1.2 |
+| P-1 | The audit's fix for A-02 folds the mesh at the armhole if it reuses today's yoke curve. A straight-line blend does not | 1.3 |
+| P-2 | Fixing A-03 alone replaces the squeeze with a stretch. Width and height are fitted separately, so the test design came out 39% too wide on the generated mesh | 1.5 |
+| P-3 | "Place as graphic" fits logos to a square, but the garment file's front is 0.64 wide by 1.24 tall. A round logo would come out at about half its width | 1.5 |
+| P-4 | Colours shift. White artwork (244, 241, 234) renders as (208, 207, 204), and navy (20, 33, 61) as (16, 23, 43) | 1.6 |
+| P-5 | The garment file's origin is unknown. It is byte-for-byte the same as one in an MIT-licensed project, but that project does not say who made it | 1.1 |
+| P-6 | The derived-back badge appears at 120°, when about 26% of the visible garment is already derived back | 2.1 |
+| P-7 | Vercel's free plan is limited to personal or non-commercial use ([terms](https://vercel.com/legal/terms)). PRD §8 assumes it for hosting | 5.2 |
+| P-8 | The light editor moves its camera in a straight line, so going from Front to Back passes through the jersey. It also loads lighting from a CDN, which the PRD forbids | 3.4 |
 
 ---
 
-## Phase 0: Foundation
+## Phase 0: One healthy codebase
 
-**Goal:** one branch, one set of commands, checked automatically.
+### 0.1 Save everything that exists only on one computer
 
-| # | Task | Fixes | Size | Needs |
-|---|---|---|---|---|
-| 0.1 | Save the light editor | A-08 | S | |
-| 0.2 | Commit these documents | | S | |
-| 0.3 | Repair the scripts | A-09, A-15 | S | |
-| 0.4 | Upgrade dependencies | A-06, A-20 | S | 0.3 |
-| 0.5 | Merge `dev` into `main` | A-08 | M | 0.2, 0.4 |
-| 0.6 | Add CI and protect `main` | A-18 | S | 0.5 |
-| 0.7 | Clear out leftovers | A-19, A-20 | S | 0.5 |
+**Size:** S · **Fixes:** part of A-08
 
-### 0.1 Save the light editor
+1. Commit these documents to `yasmnngls/project-docs` and open a pull request.
+2. Save the light editor to its own branch. In `Documents\GitHub\Mock.er`:
 
-It exists only as untracked files in the original `Documents\GitHub\Mock.er` folder, on a `main` with no commits. **Do this first, and do not pull or switch to `main` there before it is done.**
+   ```bash
+   git switch -c archive/light-editor
+   git add -A
+   git commit -m "Archive the light-themed editor"
+   git push -u origin archive/light-editor
+   ```
 
-```bash
-git switch -c archive/light-editor
-git add -A && git status        # check: no node_modules, no .env
-git commit -m "Archive light-themed editor"
-git push -u origin archive/light-editor
-```
+Do not pull or check out another branch in that folder first. Its files are untracked, so they could be overwritten. The repository is public, so read through the files before pushing.
 
-**Done when:** the branch is on GitHub and its file list matches the folder. Never merge it. It is a reference for Phase 3.
+**Done when:** both branches are on GitHub.
 
-### 0.2 Commit these documents
+### 0.2 Fix the tooling
 
-They are uncommitted on `yasmnngls/project-docs`. Commit them and open a pull request into `dev`.
+**Size:** S · **Fixes:** A-06, A-09, A-15, part of A-20 · **Files:** `package.json`, `package-lock.json`
 
-### 0.3 Repair the scripts
+1. Upgrade, then clear the rest:
 
-In `package.json`:
+   ```bash
+   npm i --save-exact next@16.5.3 eslint-config-next@16.5.3
+   npm i three-stdlib
+   npm audit fix
+   ```
 
-```json
-"scripts": {
-  "test": "node --test \"src/lib/**/*.test.ts\"",
-  "typecheck": "next typegen && tsc --noEmit",
-  "check": "npm run lint && npm run typecheck && npm test && npm run build"
-},
-"engines": { "node": ">=22.18" }
-```
+2. Set the scripts:
 
-Keep `dev`, `build`, `start`, and `lint`. The Node version matters because the tests run TypeScript directly. Move `@types/node` to match.
+   ```json
+   "typecheck": "next typegen && tsc --noEmit",
+   "test": "node --test \"src/lib/**/*.test.ts\"",
+   "check": "npm run typecheck && npm run lint && npm test && npm run build"
+   ```
 
-**Done when:** `npm run check` passes on a fresh clone.
+3. Add `"engines": { "node": ">=22.18" }`. The tests import `.ts` files directly, which older versions cannot do without a flag.
 
-### 0.4 Upgrade dependencies
+**Done when:** `npm run check` passes on a fresh clone and `npm audit` reports 0.
 
-```bash
-npm install next@16.5.3 eslint-config-next@16.5.3 three-stdlib
-npm audit fix
-npm run check
-```
+### 0.3 Add CI
 
-**Tried in a scratch copy:** 14 vulnerabilities became 0, and build, lint, typecheck, and all 4 tests passed with no code changes.
-
-### 0.5 Merge `dev` into `main`
-
-A trial merge gave two conflicts: `src/app/page.tsx` and `src/components/Viewer.tsx`.
-
-1. Branch from `main` and merge `dev` into it.
-2. Take `dev`'s version of every file.
-3. Delete what only `main`'s version used: `Jersey.tsx`, `MockupShell.tsx`, `src/lib/garment/`, `scripts/build-jersey-glb.mjs`, and `public/sample-design.png`.
-4. Keep `public/models/jersey.glb` and its README.
-5. Check that `git diff origin/dev` lists only those two model files.
-
-Then tell everyone with a clone, and retire `dev` and `v1-jersey-wrap`. New work branches from `main`.
-
-The app does not use the model yet, because it looks for `/jersey.glb`. Task 1.6 connects it.
-
-### 0.6 Add CI and protect `main`
-
-`.github/workflows/ci.yml`:
+**Size:** S · **Needs:** 0.2 · **Fixes:** part of A-18 · **Files:** `.github/workflows/ci.yml`
 
 ```yaml
 name: CI
 on:
+  push: { branches: [main] }
   pull_request:
-  push:
-    branches: [main]
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run check
       - run: npm audit --audit-level=high
 ```
 
-Then require this check and a pull request before merging to `main`.
+Then protect `main` so that a pull request and a passing check are required.
 
-**Done when:** a pull request with a deliberately broken test cannot be merged.
+**Done when:** a pull request with a deliberate type error is blocked.
 
-### 0.7 Clear out leftovers
+### 0.4 Merge `dev` into `main`
 
-- Delete the five starter SVGs in `public/`.
-- Remove the Arial rule from `globals.css` so Geist applies.
-- Correct the triangle count in `jersey.ts` (12,128) and the RMBG suggestion in `segment.ts`.
-- Update SPEC.md to say a model is used when present.
+**Size:** M · **Needs:** 0.1 to 0.3, decision D1 · **Fixes:** A-08
+
+These commands were rehearsed. The only differences left from `dev` are the garment file and its readme.
+
+```bash
+git switch -c merge-dev-into-main origin/main
+git merge origin/dev                 # conflicts in page.tsx and Viewer.tsx
+git checkout origin/dev -- .         # take dev's version of everything
+git rm -r src/components/Jersey.tsx src/components/MockupShell.tsx \
+  src/lib/garment scripts public/sample-design.png
+git mv public/models/jersey.glb public/jersey.glb
+git add -A
+git diff --cached --stat origin/dev  # must list only the two model files
+```
+
+Moving the file to `public/jersey.glb` makes `dev`'s loader use it. It is already public on `main`, so this does not change its exposure, but 1.1 still decides whether it stays.
+
+**Done when:** `main` runs `dev`'s app with the garment file, and `dev` and `v1-jersey-wrap` are deleted with the team's agreement.
+
+### 0.5 Clear out leftovers
+
+**Size:** S · **Needs:** 0.4 · **Fixes:** A-19, part of A-20
+
+- Delete the five unused SVGs in `public/`.
+- Remove Arial from `globals.css` so Geist applies.
+- Correct the triangle count in `jersey.ts:83`, and the RMBG suggestion in `segment.ts:12`.
+- Update SPEC.md: a garment file is used when present, and the generated mesh is the fallback.
+
+**Phase gate:** a fresh clone of `main` passes CI, and `main` is the only long-lived branch.
 
 ---
 
 ## Phase 1: A render a client would accept
 
-**Goal:** pass PRD §12 step 4.
+### 1.1 Settle the garment file's licence
 
-| # | Task | Fixes | Size | Needs |
+**Size:** S, then waiting · **Start now** · **Fixes:** P-5, part of A-08
+
+An MIT licence only counts if the person granting it owned the model. The file names itself `T_Shirt_male`, lists no author, and appears in `mini-jersey-studio` without a credit.
+
+1. Ask that project's owner where the model came from.
+2. Give it a fixed deadline. If there is no clear answer, replace the file.
+3. When replacing it, check that the licence allows **serving the file to the public**. Mock.er runs in the browser, so every visitor downloads the model.
+
+It can be used privately for the go/no-go while this is open. It cannot be in a public release.
+
+**Done when:** `public/models/README.txt` names the author, the licence, and a link that proves both.
+
+### 1.2 Collect real artwork
+
+**Size:** S, then waiting · **Start now**
+
+Ask teamwear designers for five real front designs, with permission to test with them. Cover: a transparent PNG, a plain background, a busy background, a sleeveless basketball cut, and a sleeved cut. Include at least one dark kit, one white kit, and one with a straight chest band.
+
+The repository is public, so keep client artwork out of it. Commit only made-up designs as test files.
+
+**Done when:** five designs are in a shared private folder.
+
+### 1.3 Use one height rule everywhere
+
+**Size:** M · **Needs:** 0.4 · **Fixes:** A-02, P-1 · **Files:** new `src/lib/drape.ts`; `warp.ts`, `jersey.ts`, `loadMesh.ts`
+
+The artwork and the mesh must agree on what each row of the texture means. Put the rule in one file and call it from all three places. The code is in [Appendix A](#appendix-a-the-height-rule).
+
+- **Below the yoke:** rows are level.
+- **Above the yoke:** a straight-line blend from each column's own top edge to the yoke line.
+
+Bend of a level line, from artwork to garment, as a share of garment height:
+
+| Line position | Today | New rule |
+|---|---|---|
+| 25% down, inside the yoke | 14.6% | 3.5% |
+| 35% down, chest band | 13.2% | 0% |
+| 50% down, number | 10.1% | 0% |
+
+*Calculated for a sleeveless design on the generated mesh.*
+
+Two details from the prototype:
+
+- Keep each sample inside the garment's real edge. Otherwise the smoothed outline lands on transparent pixels, leaves holes at the neckline, and fails the existing warp test.
+- Measure the artwork's hem as the middle value across the body, not per column. Sleeve columns end at the cuff, not the hem.
+
+**Done when:** the level-line test in 1.7 passes for both meshes, and rows never fold at any column.
+
+### 1.4 Map the garment file properly
+
+**Size:** L · **Needs:** 1.3 · **Fixes:** part of A-03, the rest of A-08 · **Files:** `loadMesh.ts`, `warp.ts`
+
+Today panels are assigned by angle. The garment's body is 0.32 wide on each side but its sleeves reach 0.56, so both sleeves are crushed into the outer edge of the front.
+
+1. **Describe the garment** in one typed object, measured from this file: body half-width 0.32, armpit height 0.21, side seam at z = -0.03. A replacement garment then means new numbers, not new code.
+2. **Cut triangles along the seams** instead of assigning whole faces. This removes the jagged edges. Cut at the two armholes, at the side seam, and where the side panels meet the back.
+3. **Keep the side panels.** Front runs from seam to seam. Each side panel is the 50° behind the seam. The back is the remaining 80°. The prototype skipped this, and PRD story 5 needs it.
+4. **Place artwork by true width across the chest**, so nothing is squeezed. Blend to the angle around the body near the flanks, so side stripes do not smear. Apply that blend only below the armpit, because it flares at the shoulders. See [Appendix B](#appendix-b-the-flank-blend).
+5. **Fit the artwork's body to the garment's body.** Find the body from the lower part of the cut-out, where sleeves never reach. Sleeves take the side colour.
+6. Use the same true-width rule in `jersey.ts`, so the fallback matches.
+
+The texture layout in PRD §6.2 stays locked. Only how the garment file reaches it changes.
+
+**Done when:** the front, 3/4, side, and back views show clean seams, no artwork on the sleeves, and side stripes of even width.
+
+### 1.5 Keep the artwork's proportions
+
+**Size:** M · **Needs:** 1.4 · **Fixes:** the rest of A-03, P-2, P-3 · **Files:** `warp.ts`, `texture.ts`, `Viewer.tsx`
+
+- **Wrap:** scale the garment slightly to match the artwork's body shape, wider and shorter or narrower and taller. A shirt cut a little wider is believable. A stretched number is not. The prototype scaled by 1.17 on the garment file. Limit the total change to between 0.8 and 1.25, then review that range with real designs.
+- **Graphic:** fit the logo using the front panel's real width and height, not the square texture area. Do not scale the garment in this mode.
+
+**Done when:** a circle in the centre of the artwork measures within 3% of round in a front export, in both modes.
+
+### 1.6 Correct the light and colour
+
+**Size:** M · **Needs:** 1.4 · **Fixes:** A-04, P-4 · **Files:** `Viewer.tsx`
+
+1. Add `shadow-normalBias={0.03}` to the key light. This removed the false ribbing in both the audit and the prototype. Confirm it on a real graphics card.
+2. Calibrate colour. The viewer uses a film-style tone curve by default, but switching it off is not enough:
+
+| Artwork colour | Default | Neutral | AgX | None |
 |---|---|---|---|---|
-| 1.1 | Build a picture test | | M | 0.6 |
-| 1.2 | Settle the model's licence | A-08, N-5 | S | |
-| 1.3 | Remove the false ribbing | A-04 | S | 1.1 |
-| 1.4 | Share one height rule | A-02, N-1 | M | 1.1 |
-| 1.5 | Fit the body, not the sleeves | A-03, N-3 | M | 1.4 |
-| 1.6 | Rebuild how the model is divided | A-08, N-3 | L | 1.4 |
-| 1.7 | Match the garment to the artwork's proportions | N-2 | S | 1.5, 1.6 |
-| 1.8 | Correct the colours | N-4 | M | 1.3 |
-| 1.9 | **Go/no-go** | PRD §11 | M | All above |
+| White 244, 241, 234 | 208, 207, 204 | 201, 199, 193 | 183, 182, 180 | 207, 204, 199 |
+| Gold 224, 160, 32 | 204, 157, 49 | 193, 136, 10 | 182, 144, 82 | 195, 140, 41 |
+| Navy 20, 33, 61 | 16, 23, 43 | 5, 21, 49 | 30, 43, 67 | 34, 41, 60 |
 
-### 1.1 Build a picture test
+*Middle value of each colour across the front of the garment.*
 
-Passing tests did not catch the bent band, so every change here needs to be looked at.
+Adjust the light strength and the tone curve together, using a test design of flat colour patches. Folds will always shade the fabric, so judge the flat, front-facing chest.
 
-- Add `playwright` as a development dependency. Nothing extra ships to users.
-- Save these as image files in `tests/fixtures/`: a sleeveless jersey, a sleeved jersey, a white jersey on white, a jersey on a busy background, a logo on white, and a corrupt file. The two jerseys need a level band, a round badge, and lettering that reaches the side.
-- Upload each through the real file input, click each view button, and save a screenshot. Set `data-ready` on the viewer once the model and texture are drawn, so the script knows when to capture.
-- Attach the screenshots to each CI run for people to review. Do not fail the build on pixel differences.
+**Done when:** white artwork reads as white next to a white page, and designers accept their own brand colours in 1.8.
 
-**Done when:** `npm run shots` produces one sheet covering every artwork and view.
+### 1.7 Test the mesh and texture together
 
-### 1.2 Settle the model's licence
+**Size:** M · **Alongside:** 1.3 to 1.5 · **Fixes:** part of A-18 · **Files:** new `src/lib/geometry.test.ts`
 
-Ask the owner of mini-jersey-studio where `shirt.glb` came from, and find the original author's terms. The licence must allow commercial use **and** public hosting of the raw file, because a browser app gives every visitor a copy.
+Today's warp test passes while the chest band is visibly bent, because it never looks at the mesh. Follow points from the artwork, through the texture, to the garment:
 
-| Answer | Action |
+| Test | Passes when |
 |---|---|
-| Terms allow both | Record the source and licence in `THIRD_PARTY.md` |
-| No clear answer | Use it for the designer test only. Commission or buy a replacement before Phase 5, and remove the file from the repository |
+| Level line | A straight line below the yoke varies by less than 0.5% of garment height |
+| Round circle | Width and height at the chest centre match within 3% |
+| No folds | Height never rises between the top edge and the hem, in every column, including armholes deeper than the yoke |
+| Texture layout | Every triangle stays inside its own panel's area |
+| Sleeves | No sleeve triangle uses the front area |
 
-Write one page for a possible commission now: a sleeveless basketball jersey with flat seams, no baked textures, under 50k triangles, and full rights. SPEC.md originally estimated about $150.
+**Picture test, built before 1.3.** Numbers alone missed the bent band, so every render change also gets looked at. `npm run shots` uploads made-up designs through the real file input, visits every view, and saves one contact sheet. It uses Playwright as a development-only tool. People review the sheet; the build does not fail on pixel differences.
 
-### 1.3 Remove the false ribbing
+To make the geometry testable, separate the mapping in `loadMesh.ts` from the file download.
 
-In `Viewer.tsx`, add `shadow-normalBias={0.03}` to the key light. Confirm the value on a real GPU, since it has only been seen in software rendering.
+**Done when:** the level-line, circle, and sleeve tests fail on today's code, and all five pass on the new code.
 
-### 1.4 Share one height rule
+### 1.8 Go/no-go
 
-The warp and the mesh must agree on what a texture row means. Add `src/lib/drape.ts` and use it in all three places:
+**Size:** M · **Needs:** 1.1 to 1.7
 
-```ts
-export const YOKE = 0.28;
+1. Export Front, 3/4, and Back for all five real designs.
+2. Show them to three teamwear designers, one at a time, without explaining anything.
+3. Ask: *"Would you send this to a client as it is? What would stop you?"*
+4. Ask separately about the T-shirt shape (D2) and the derived back (PRD §11).
 
-/** Texture row t (0 = top edge, 1 = hem) to height. Level below the yoke, and never folds. */
-export function rowToHeight(top: number, shoulder: number, hem: number, t: number) {
-  const level = shoulder + (hem - shoulder) * t;
-  if (t >= YOKE) return level;
-  const yoke = shoulder + (hem - shoulder) * YOKE;
-  const topIsAboveYoke = hem < shoulder ? top > yoke : top < yoke;
-  if (topIsAboveYoke) return top + (yoke - top) * (t / YOKE);
-  return hem < shoulder ? Math.min(top, level) : Math.max(top, level); // deep armhole
-}
-```
+**Proposed pass mark:** at least two of three designers would send at least four of the five designs. Agree on it before the first session, not after.
 
-It works for both the mesh (y goes up) and images (y goes down).
-
-| File | Change |
+| Result | Next step |
 |---|---|
-| `warp.ts` | Replace the easing block with `rowToHeight`. Use the median hem of the body instead of each column's own |
-| `jersey.ts` | Replace the straight interpolation at line 196 |
-| `loadMesh.ts` | Use the inverse, `heightToRow` |
+| Pass | Start Phase 2 |
+| Fails on the garment's shape | Commission a basketball jersey built to the texture layout. SPEC.md originally estimated about $150. Pause feature work until it arrives |
+| Fails on light, colour, or fit | One more round of the task that failed, then ask again |
+| Fails twice | Stop, and revisit the product idea before building more |
 
-When a sample lands just outside the garment, use the nearest garment pixel in that column. The first prototype skipped those samples, which left holes along the neckline and failed the existing warp test.
-
-**Tests**
-
-- Height always falls as `t` rises, for every neck and armhole depth from 0 to 45%.
-- `heightToRow` undoes `rowToHeight`.
-- Artwork and mesh together: a level line below the yoke stays level to within 0.5% of garment height.
-
-### 1.5 Fit the body, not the sleeves
-
-- Add `bodySpan(mask)` to `warp.ts`. It takes the median left and right edges between 60% and 92% of the way down, where sleeves do not reach. Map the front panel to that span instead of the full width.
-- In `jersey.ts`, compute `u` from the real position: `(r * sin(theta) / chestRX + 1) / 2`.
-
-**Tests:** the same design with and without sleeves gives the same body, to within 1%.
-
-**v1 limit:** artwork drawn on sleeves is not shown. Sleeves take the side colour. Ask about this in 1.9.
-
-### 1.6 Rebuild how the model is divided
-
-Today each triangle joins a panel by its angle, which causes ragged seams and squashed sleeves. Replace that with straight cuts.
-
-1. Move the geometry work out of `loadMesh.ts` into `src/lib/panels.ts`. It takes and returns plain arrays, so it can be tested without a browser.
-2. Put the measurements in one settings object, so a new model needs new numbers and no new code:
-
-   | Setting | Value for this model |
-   |---|---|
-   | File | `/models/jersey.glb` |
-   | Body half-width | 0.32 |
-   | Armpit height | 0.21 |
-   | Side seam depth | -0.03 |
-   | Back panel starts | 140° from front centre |
-
-   Heights assume the model is scaled to 1.24 tall and centred, as the loader does now.
-3. Cut every triangle that crosses a sleeve plane (`x = ±0.32`, above the armpit only), the side seam, or the back panel's edge. Each piece then belongs to exactly one panel.
-4. Assign panels:
-
-   | Panel | Where |
-   |---|---|
-   | Front | Body, side seam to side seam |
-   | Side L, Side R | Body from the side seam to 140°, plus the sleeves |
-   | Back | The rest of the body |
-
-5. Set `u` on the front from the true x position across the chest, then switch to the angle around the body between 40° and 60°. This stops the artwork smearing along the side. Use the switch only below the armpit, fading it out between y = 0.15 and y = 0.30. Otherwise stripes flare at the shoulder.
-6. Set `v` with `heightToRow`, using a top edge measured per column of x.
-
-The areas in the UV contract do not change. The generated mesh stays as the fallback.
-
-**Tests**
-
-- Every triangle lies in one panel, and no triangle crosses two texture areas.
-- Total surface area is the same before and after cutting.
-- No sleeve triangle uses the front texture.
-
-**Watch for:** the small steps in the stripe at the shoulder seam. Smoothing the top edge or adding a shoulder cut should remove them.
-
-### 1.7 Match the garment to the artwork's proportions
-
-A shirt cut slightly wider looks normal. A stretched number does not. So scale the garment, not the artwork:
-
-- `ratio` = the artwork body's width ÷ height, divided by the garment's.
-- Limit it to between 0.8 and 1.25, then scale the model by `√ratio` in width and depth and `1/√ratio` in height.
-- Keep the shadow at the hem, and check the taller shape still fits the camera.
-
-**Test:** a circle at the centre of the chest is round to within 5% for artwork from 0.5 to 0.8 wide per unit of height. Outside the limits some distortion remains, by design.
-
-### 1.8 Correct the colours
-
-Designers will compare the render with brand colours. react-three-fiber applies film-style tone mapping by default, and the lights are too dim for flat artwork.
-
-- Try `NoToneMapping` and `NeutralToneMapping`, and tune the light strengths with each.
-- Measure a chart of eight colours, including white, black, and saturated red and royal blue, on the front of the chest.
-
-**Done when:** white reaches at least 235 without losing the folds, and every colour keeps its hue. Record the final values and the largest error in the build log.
-
-### 1.9 Go/no-go
-
-**Show:** five real flat designs, front and three-quarter exports, with no explanation. Include one sleeveless, one sleeved, one mostly white, one with an all-over pattern, and one with lettering near the side.
-
-**Ask at least two teamwear designers:**
-
-1. Would you send this to a client? If not, what stops you?
-2. Is this the right garment shape?
-3. Is a plain back acceptable, or would you upload your own?
-4. Does it matter that artwork on the sleeves is missing?
-
-**Pass (proposed):** each designer says yes to at least four of the five, and no "no" is about bent, stretched, or wrongly coloured artwork. Agree this mark before showing anything.
-
-| If the "no" is about | Then |
-|---|---|
-| Garment shape | Commission the basketball jersey from 1.2, add its settings, and test again |
-| Fabric or lighting | One round only: a local `.hdr` file and free fabric maps (PRD §10), then test again |
-| The idea itself | Stop. Revisit the PRD before writing more code |
+**Phase gate:** a written result in the build log, with the designers' own words.
 
 ---
 
 ## Phase 2: Output people can trust
 
-**Goal:** no export misleads a client, and no failure is silent.
+### 2.1 Label the derived back everywhere it shows
 
-| # | Task | Fixes | Size | Needs |
-|---|---|---|---|---|
-| 2.1 | Use one rule for "the back is showing" | A-17 | S | 0.6 |
-| 2.2 | Put the caption in the export | A-01 | M | 2.1 |
-| 2.3 | Carry stripes, not letters | A-05 | M | 0.6 |
-| 2.4 | Keep the back on the base colour | A-11 | S | 0.6 |
-| 2.5 | Notice failed cut-outs | A-10 | M | 0.6 |
-| 2.6 | Remove the background in graphic mode | A-12 | S | 2.5 |
-| 2.7 | Clean up warnings and resets | A-20 | S | 2.5 |
-| 2.8 | Optional: upload a real back | PRD §15 | M | 1.5, 2.2 |
+**Size:** M · **Needs:** 1.4, decision D3 · **Fixes:** A-01, A-17, P-6 · **Files:** new `src/lib/backVisible.ts`; `Viewer.tsx`
 
-### 2.1 Use one rule for "the back is showing"
+1. Write one function that decides whether the back is in view, and use it for both the badge and the export. Turn it on **past 70°** from the front, not 120°. At 70° about 1% of the visible garment is back, even from above.
+2. In the export, draw the 1600×1600 render onto a second canvas and add the caption from the design plan: "Back derived from front artwork".
+3. Name the file by angle, such as `mocker-back-derived.png`.
 
-Add `isBackVisible(angle)` to `presets.ts`. The badge and the export caption must both use it, so they can never disagree. Find the angle by painting the back panel bright magenta and rotating until it first appears. Recheck it after 1.6 lands.
+The 70° figure was measured on the garment file with an 80° back panel. Measure again if either changes.
 
-**Done when:** no angle shows magenta without the badge.
+**Done when:** exports at Right, Back, and Left carry the caption, Front and 3/4 do not, and the text is readable when the image is scaled to 800 px.
 
-### 2.2 Put the caption in the export
+### 2.2 Make a cleaner derived back
 
-In `Viewer.tsx`, copy the 1600×1600 render to a 2D canvas, draw the caption, and save from there.
+**Size:** M · **Fixes:** A-05, A-11 · **Files:** `texture.ts`
 
-- Text: "Back derived from front artwork", bottom left, on a light pill so it reads on any background.
-- Add it only when `isBackVisible` is true.
-- Name files by view: `mocker-front.png`, `mocker-back-derived.png`.
-- Use `toBlob` instead of `toDataURL`, and restore the on-screen size even if saving fails.
+- Fill the back from the base colour, never the side colour.
+- Carry a side stripe over only when one colour fills most of that column's height. Start at 60%.
+- Carry a chest band over only when one colour fills the full strip on both sides.
+- Leave everything else as base colour, which removes the mirrored letters.
 
-**Test:** export each preset in a browser. Back exports contain the caption, front exports do not, and all are 1600×1600.
+Write this as a plain function on pixel data so it can be tested without a browser.
 
-### 2.3 Carry stripes, not letters
+**Done when:** the test design keeps its stripes and band on the back and shows no part of any letter.
 
-In `texture.ts`, check each column of the 12% edge strip. If one colour covers at least 60% of its height, paint the whole column that colour. Otherwise use the base colour.
+### 2.3 Report failed cut-outs
 
-**Test:** a side stripe with lettering over it gives a clean stripe and no letter pixels. Horizontal bands will stop at the seam. That is acceptable for v1.
+**Size:** S · **Fixes:** A-10 · **Files:** `segment.ts`, `page.tsx`
 
-### 2.4 Keep the back on the base colour
+- Add how much of the image border counts as garment to the `Mask` result. A high share means the background was never found. Set the limit using the designs from 1.2.
+- Return reasons, not sentences: `cutout-empty`, `cutout-background`, `baked`, `unreadable`. The interface turns them into the wording in the design plan.
+- For a background failure, suggest a transparent PNG. Do not suggest graphic mode, which would show the same background.
 
-Fill the back from `baseColor`, and use the side colour only for the two side areas (`texture.ts` line 36). **Test:** changing the side colour changes no pixel of the back.
+**Done when:** every design from 1.2 gives the correct reason, or none.
 
-### 2.5 Notice failed cut-outs
+### 2.4 Remove the background in graphic mode
 
-Add `edgeContact` to `Mask`: the share of the image border that counts as garment. Warn when it is above about 25%, or when coverage is above 95%. Set the final numbers using the fixtures from 1.1.
+**Size:** S · **Needs:** 1.5 · **Fixes:** A-12 · **Files:** `texture.ts`
 
-| Case | Expected |
-|---|---|
-| Transparent or plain background | No warning |
-| Busy background | "Couldn't separate the jersey" warning |
-| White jersey on white | Warning if the outline is lost |
-| Square artwork that fills the frame | A different message, because there is no outline to follow |
+Draw only the cut-out, and fit its bounds rather than the whole image, so empty space around a logo does not shrink it. If the cut-out failed, draw the original and show the warning.
 
-### 2.6 Remove the background in graphic mode
+**Done when:** a logo on white shows no white block on a dark jersey.
 
-Draw the masked image, cropped to its bounds. If the cut-out failed, draw the original and keep the warning. **Test:** a logo on white shows no white block.
+### 2.5 Accept a real back design
 
-### 2.7 Clean up warnings and resets
+**Size:** M · **Only if D5 is yes** · **Files:** `page.tsx`, `texture.ts`, `Controls.tsx`
 
-- Give each warning an `id`, a cause, and a next step. Use the wording in [design-plan.md](./design-plan.md).
-- Let people dismiss them (PRD §6.1).
-- Replace raw browser errors with plain text.
-- Reset position and scale on every new upload.
+Run a second upload through the same steps into the back panel. With a real back, hide the badge and the caption. Removing it returns to the derived back.
 
-### 2.8 Optional: upload a real back
+Decide this before Phase 3, because it changes the sidebar layout.
 
-Only if decision 5 is yes. Store artwork as `{ front, back }`, and run the back through the same cut-out and warp. When a back exists, remove the badge and caption. The derived back stays the default.
+**Done when:** a front and back pair exports correctly from every angle, with no "derived" label.
+
+**Phase gate:** no export shows a derived back without saying so, and every failed cut-out gives a reason that matches its cause.
 
 ---
 
 ## Phase 3: The interface
 
-**Goal:** the design in [design-plan.md](./design-plan.md), after its direction is approved.
+Follow [design-plan.md](./design-plan.md) for colours, type, wording, and layout.
 
-**Take the look from the light editor, not its engine.** It loads lighting from a CDN, exports at window size, and fits artwork as a rectangle. All three break rules in SPEC.md.
+### 3.1 Agree on the screens
 
-| # | Task | Fixes | Size | Needs |
-|---|---|---|---|---|
-| 3.1 | Approve the screens | Decision 4 | S | 1.9 |
-| 3.2 | Separate state from layout | | M | 3.1 |
-| 3.3 | Build the desktop layout | | L | 3.2 |
-| 3.4 | Build every state | A-20 | M | 3.3 |
-| 3.5 | Improve the view controls | A-20 | M | 3.3 |
-| 3.6 | Build the small-screen layout | A-13 | M | 3.3 |
-| 3.7 | Accessibility pass | A-07, A-16 | M | 3.4 to 3.6 |
+**Size:** S · **Needs:** decision D4
 
-**3.1 Approve the screens.** Draw desktop and phone versions of the empty, working, wrapped, warning, and back-view states. Get a yes before writing code.
+Draw four states at 1440 and 390 px wide: empty, artwork loaded, warning, and back in view. Get them approved before writing code.
 
-**3.2 Separate state from layout.** Move everything in `page.tsx` into a `useMockup` hook with the fields in [data-model.md](./data-model.md). No visual change.
+### 3.2 Move the state out of the page
 
-**3.3 Build the desktop layout.** Replace `Controls.tsx` with small parts:
+**Size:** S · **Fixes:** part of A-20 · **Files:** `page.tsx`, new `src/lib/useEditor.ts`
 
-| Component | Holds |
+Put the ten state values and the upload flow in one hook. Reset position and scale on each new upload. No visible change.
+
+### 3.3 Build the shell and panels
+
+**Size:** L · **Needs:** 3.1, 3.2 · **Fixes:** A-07, part of A-20 · **Files:** new `src/components/editor/`
+
+Bring over from `archive/light-editor`: the header, sidebar, upload area, view bar, slider styles, and stage background. **Do not** bring its viewer, texture code, or PNG-only check, because `dev`'s versions do more.
+
+| Component | Beyond the light editor's version |
 |---|---|
-| `EditorShell` | Header, sidebar, stage |
-| `DesignPanel` | Upload button, cut-out preview, file name, notices |
-| `PlacementPanel` | Wrap or graphic, sliders, reset |
-| `ColourPanel` | Base colour, RGB or CMYK, side colour |
-| `ViewBar` | View buttons |
-| `DerivedBadge`, `Notice` | Disclosure and warnings |
+| Upload area | Accepts any image, with drop, focus, and busy states |
+| Artwork preview | Shows the **cut-out**, not the original |
+| Placement | Wrap or graphic, with sliders for graphic only |
+| Colour | RGB or CMYK values, "Match base", four presets, any colour |
+| View bar | Five angles, with the current one marked |
+| Notices | Cause, next step, and a dismiss button, announced to screen readers |
+| Export | In the header, disabled until there is artwork |
 
-Define the design plan's colours once in `globals.css` and use them by name.
+Set the design plan's colours as theme variables in `globals.css` and use only those names.
 
-**3.4 Build every state.** Follow the states table in [site-map.md](./site-map.md). Disable Export until there is artwork. Add "Try sample artwork" using a sleeveless jersey with a real outline, because the light editor's sample is a plain rectangle. Add a message for browsers without WebGL.
+### 3.4 Improve the camera
 
-**3.5 Improve the view controls.** Move the camera over about 300 ms, or instantly when reduced motion is on. Mark the active view and clear it when the user drags.
+**Size:** M · **Fixes:** P-8, part of A-20 · **Files:** `Viewer.tsx`
 
-**3.6 Build the small-screen layout.** Below 1024 px, the viewer goes on top with controls beneath. Pull the camera back so the jersey is never cropped. Touch targets are at least 44 px.
+- Move between angles in about 300 ms **around** the jersey, not through it. Jump straight there when the system asks for reduced motion.
+- Mark the current angle, and clear it when the user drags.
+- Move the camera back on narrow screens so the jersey is never cropped.
+- Show a message if 3D graphics are unavailable.
 
-**3.7 Accessibility pass.** Complete the checklist in the design plan. Add an automated accessibility check to the browser tests, then try the flow with a screen reader.
+### 3.5 Small screens
 
-**Gate:** the full flow works by keyboard and at 390, 768, and 1440 px wide. All text meets 4.5:1. The build matches the approved screens side by side.
+**Size:** M · **Needs:** 3.3 · **Fixes:** A-13
+
+Below 1024 px, put the viewer on top at about 55% of the height with the controls scrolling beneath. Touch targets are at least 44 px.
+
+### 3.6 Accessibility pass
+
+**Size:** M · **Needs:** 3.3 to 3.5 · **Fixes:** A-07, A-16
+
+Work through the checklist in the design plan: keyboard only, then a screen reader, then an automated contrast check.
+
+**Phase gate:** upload, adjust, change angle, and export all work by keyboard and at 390 px wide, and all text reaches 4.5:1.
 
 ---
 
 ## Phase 4: Speed and coverage
 
-| # | Task | Fixes | Size | Needs |
-|---|---|---|---|---|
-| 4.1 | Record a baseline | | S | 1.9 |
-| 4.2 | Cache the warped front | A-14 | S | 4.1 |
-| 4.3 | Move image work to a Web Worker | A-14 | L | 4.2 |
-| 4.4 | Shrink the model download | | S | 1.2 |
-| 4.5 | Draw only when something changes | | S | 3.5 |
-| 4.6 | Fill the test gaps | A-18 | M | 2.7 |
+### 4.1 Stop repeating the warp
 
-**4.1 Record a baseline.** Note upload time, the longest blocking task, and frame rate on one ordinary laptop and one phone. Today an upload blocks for about 0.7 s.
+**Size:** S · **Needs:** 2.2 · **Fixes:** part of A-14 · **Files:** `texture.ts`
 
-**4.2 Cache the warped front.** Split `drawComposite` into two steps: warp the front, then paint the panels. Changing the side colour must not repeat the warp.
+Keep the warped front and redo it only when the artwork or mode changes. Changing the side colour then only repaints flat areas.
 
-**4.3 Move image work to a Web Worker.** Run reading, cut-out, colour, and warp in the worker, and pass buffers across without copying. Give each upload a number and ignore results from older ones. If the worker fails to start, run the same functions on the page.
+**Done when:** dragging the colour picker stays smooth on an ordinary laptop.
 
-**4.4 Shrink the model download.** The file is 1.0 MB, and more than half is textures the app throws away. Remove them once, and commit the smaller file. Also drop the separate `HEAD` request, since a failed load already falls back.
+### 4.2 Move pixel work off the main thread
 
-**4.5 Draw only when something changes.** Set `frameloop="demand"` to save battery. Check that dragging, camera moves, export, and texture updates still draw.
+**Size:** M · **Needs:** 4.1 · **Fixes:** the rest of A-14 · **Files:** new `src/lib/pipeline.worker.ts`
 
-**4.6 Fill the test gaps.** Cover `segment`, `texture`, and `color`. Add one browser test for the whole flow: upload, rotate, change colour, export. Upload 20 files in a row and confirm memory settles.
+Run isolating, colour checks, and warping in a Web Worker. Those files already avoid the page, so they can move as they are. Number each job and ignore results from an older upload.
 
-**Gate:** no blocking task over 50 ms during an upload, and dragging stays smooth on the test phone.
+**Done when:** uploading a 1200×1400 image causes no blocking task over 50 ms.
 
----
+### 4.3 Fill the test gaps
 
-## Phase 5: Ship
+**Size:** M · **Fixes:** A-18
 
-| # | Task | Size | Needs |
-|---|---|---|---|
-| 5.1 | Choose hosting | S | |
-| 5.2 | Build as static files | S | 0.4 |
-| 5.3 | Lock down the site | S | 5.1 |
-| 5.4 | Test on real devices | M | Phase 4 |
-| 5.5 | Add the public details | S | 1.2 |
-| 5.6 | Release | S | All above |
-
-**5.1 Choose hosting.** PRD §8 says Vercel's free tier. [Vercel's terms](https://vercel.com/legal/terms) limit that tier to personal or non-commercial use, so a paid or company product needs a paid plan or another host. See decision 6.
-
-**5.2 Build as static files.** Set `output: 'export'` in `next.config.ts`. The app needs no server, and this leaves no Next.js server running to attack. **Tried in a scratch copy:** it builds, at 1.9 MB before the model. `npm start` stops working, so update that script and the README.
-
-**5.3 Lock down the site.** Static builds cannot set headers from Next.js, so set them at the host. Use a content security policy that allows connections only to our own site. This enforces the promise that artwork never leaves the device.
-
-**5.4 Test on real devices.** Run the full flow on Chrome, Edge, Firefox, and Safari, plus one iPhone and one Android phone. Check large photos, exports, the shadow setting from 1.3, and the colours from 1.8.
-
-**5.5 Add the public details.** Page title, description, icon, and share image. A line saying "Your artwork stays on this device". `THIRD_PARTY.md` with the model's credit. A feedback link, since there is no analytics.
-
-**5.6 Release**
-
-- [ ] `main` passes CI, and `npm audit` is clean
-- [ ] Every row of [v1 exit](#v1-exit) is met
-- [ ] The model's licence is recorded, or the model is replaced
-- [ ] The live site makes no requests to other sites
-- [ ] Upload to export works on the live site
-- [ ] The release is tagged `v1.0.0`, and the previous deploy can be restored
-- [ ] The build log, handoff, and PRD §13 are updated
-
-### v1 exit
-
-| PRD §13 criterion | Met by |
+| File | Cover |
 |---|---|
-| Flat artwork, with or without a background, wraps onto the front | 1.4 to 1.7, 2.5 |
-| The jersey rotates smoothly | 4.5, 5.4 |
-| PNG export from the current view or presets | 2.2 |
-| Derived back is labelled, sides fill with an override | 2.1 to 2.4 |
-| Everything runs in the browser | 5.2, 5.3 |
-| Passes the "client-ready" eye test | 1.9 |
+| `segment.ts` | Transparent, plain, and busy backgrounds; white on white; empty image |
+| `texture.ts` | Base and side colours, stripe rule, graphic mode |
+| `loadMesh.ts` | Missing file, broken file, more than one garment |
+| `backVisible.ts` | Every preset, and just either side of 70° |
+
+### 4.4 Test in a real browser
+
+**Size:** M · **Needs:** Phase 3 · **Fixes:** the rest of A-18 · **Files:** new `e2e/`
+
+Add Playwright as a development-only tool. In CI: upload a made-up design, visit each angle, export, and check that the PNG is 1600×1600, is not blank, has a level chest band, and carries the caption where it should. Also check that **no request goes to another site**, which protects the PRD's privacy promise.
+
+Measure positions in the image rather than comparing whole screenshots, which break on tiny rendering differences.
+
+### 4.5 Slim the garment file
+
+**Size:** S · **Needs:** 1.1
+
+The file is 1.05 MB, but the shape is only about 0.37 MB of it. The rest is mostly textures the loader ignores. Remove them, and stop redrawing the viewer when nothing changes.
+
+**Phase gate:** no blocking task over 50 ms on upload, and undoing any Phase 1 fix makes CI fail.
 
 ---
 
-## Phase 6: After v1
+## Phase 5: Ship it
 
-Start none of these without the evidence in the second column.
+### 5.1 Export as a static site
 
-| Feature | Build it when | Notes |
-|---|---|---|
-| Basketball jersey model | Designers reject the T-shirt shape | May move into Phase 1 |
-| Back upload | Asked for in 1.9, if not already built | Task 2.8 |
-| Sleeve artwork | Asked for in 1.9 | Needs its own texture area, so the UV contract changes |
-| Better background removal | Failed cut-outs are common | [AI-Architecture.md](./AI-Architecture.md) |
-| Names and numbers | Teams ask for roster proofs | Live text, never generated images |
-| Video turntable | Clients ask for motion | Runs in the browser with WebCodecs |
-| More garments | v1 is used regularly | One settings object each, after 1.6 |
-| Client links with comments | Designers say PNGs are not enough | Needs a backend, which is a new product decision |
-| Print-ready vector files | Printers ask | A separate, hard problem |
+**Size:** S · **Files:** `next.config.ts`
 
-## How each task is done
+Set `output: 'export'`. Mock.er has no server features, so the build becomes plain files that any host can serve, and no Next.js server runs in production. `npm start` stops working, so replace it with a static file server and update the README.
 
-1. One task, one branch, one pull request into `main`.
-2. Read the related guide in `node_modules/next/dist/docs/` before writing Next.js code.
-3. Write the failing test first wherever a test is listed.
-4. For anything visible, attach the picture sheet from 1.1, before and after.
-5. Name the finding it fixes, such as A-02, in the pull request.
-6. Add a build log entry, and update any document the change makes wrong.
+### 5.2 Choose the host
 
-A task is done when its check passes in CI **and** someone has looked at the result.
+**Size:** S · **Needs:** 5.1, decision D6
 
-## Risks
+A static site can go on Vercel, Cloudflare Pages, Netlify, or similar. If Mock.er will make money, Vercel's free plan does not allow it (P-7). Check the terms of whichever you choose. Turn on previews for each pull request.
 
-| Risk | Sign | Response |
-|---|---|---|
-| Real artwork behaves worse than made-up artwork | Poor results in 1.9 | Collect real files now, and add them to the fixtures with permission |
-| The model cannot be used | No answer in 1.2 | Commission early. It is the only task with an outside wait |
-| The render passes but the garment is wrong for basketball | Shape objections in 1.9 | The settings object in 1.6 makes a swap cheap |
-| Colours never match exactly | 1.8 stalls | Agree an acceptable error, and say renders are not colour proofs |
-| Phases 1 and 2 collide | Repeated conflicts in `texture.ts` | Merge 2.3 and 2.4 before starting 1.6 |
-| Two versions of the app return | Work starts from an old branch | Finish 0.5 before any feature work |
+### 5.3 Finish the page
+
+**Size:** S
+
+A real icon, title, description, and sharing image, a "not found" page in the same style, and an updated README. Add one line near the upload area: "Your artwork never leaves this device."
+
+### 5.4 Licences
+
+**Size:** S · **Needs:** 1.1
+
+Add `THIRD_PARTY.md`, listing the garment file and open-source packages. The repository is public but has no licence of its own, so decide whether others may reuse the code.
+
+### 5.5 Check real devices
+
+**Size:** M · **Needs:** Phases 3 and 4
+
+| Device | Check |
+|---|---|
+| Chrome, Edge, Firefox on Windows | Full flow |
+| Safari on Mac | Full flow, plus colours |
+| Safari on iPhone | Upload from photos, touch rotation, saving the export |
+| Chrome on a mid-range Android phone | The same, plus speed |
+
+Export the same design on each and compare the images side by side. The audit covered only Edge with software rendering.
+
+### 5.6 Release
+
+**Size:** S
+
+- [ ] CI passes on `main`
+- [ ] 1.1 is settled in writing
+- [ ] `npm audit` reports 0
+- [ ] The five real designs export correctly on the live address
+- [ ] No requests to other sites on the live address
+- [ ] Rolling back to the previous version has been tried once
+- [ ] The release is tagged, and the build log and handoff are updated
+
+**Phase gate:** a designer who has never seen Mock.er can open the address and export an image without help.
+
+---
+
+## Phase 6: v1 exit review
+
+Give the live address to the designers from 1.8 and any others who are willing. Watch at least three of them use it on their own artwork.
+
+| Question | Why it matters |
+|---|---|
+| Did they send an export to a real client? | This is the whole point of v1 |
+| Where did they get stuck? | Sets the first fixes |
+| How many cut-outs failed? | Decides whether AI background removal is worth it |
+| Did they ask for their own back design? | Decides D5, if it is still open |
+| What did they ask for first? | Orders the list below |
+
+There is no tracking in the app, so ask people directly. Then mark each PRD §13 criterion as met or not, and write the decision in the build log.
+
+### After v1
+
+Build these only when their trigger happens.
+
+| Idea | Trigger |
+|---|---|
+| Background removal with an ML model ([AI-Architecture.md](./AI-Architecture.md)) | Failed cut-outs are common with real designs |
+| Basketball jersey shape | Designers object to the T-shirt |
+| Player names and numbers | Designers export the same kit many times |
+| Turntable video | Clients ask to see it moving |
+| Vector export with seam allowance | A printer or factory asks for files |
+| More garments | v1 is in regular use |
+| Client links and comments | People want it enough to justify a backend, which v1 rules out |
+| Poster generator | Designers already use exports in posters |
+
+---
 
 ## Decisions needed
 
-The plan assumes each recommendation. A different answer changes only the tasks listed.
+The plan assumes the recommended answer unless you say otherwise.
 
-| # | Decision | Affects | Recommendation |
+| # | Decision | Blocks | Recommendation |
 |---|---|---|---|
-| 1 | Is `dev` the base for everything? | 0.5 | Yes, already confirmed for the documents |
-| 2 | Is a T-shirt shape acceptable for v1? | 1.9 | Use it for the designer test, then decide from their answer |
-| 3 | Caption inside the exported image? | 2.2 | Yes, small, bottom left |
-| 4 | Light or dark interface? | Phase 3 | Light. Reasons are in the design plan |
-| 5 | Add an optional back upload to v1? | 2.8 | Yes. Similar products have it (PRD §16) |
-| 6 | Will this be commercial? | 1.2, 5.1 | Assume yes, so the licence and hosting are safe either way |
+| D1 | Is `dev` the base for everything? | 0.4 | **Yes.** Its pipeline is further along and better documented |
+| D2 | Is a T-shirt shape acceptable for v1? | 1.8 | **Yes for the go/no-go**, then let designers decide. The README and SPEC.md currently promise a basketball jersey |
+| D3 | Caption inside exported images? | 2.1 | **Yes**, small, bottom left |
+| D4 | Light or dark interface? | 3.1 | **Light.** Reasons are in the design plan |
+| D5 | Accept a real back design in v1? | 2.5 | **Yes.** It is the clearest gap against similar products (PRD §16), and it reuses the front's steps |
+| D6 | Will v1 be commercial? | 5.2 | **Decide before choosing a host** |
+
+## Risks
+
+| Risk | Chance | Impact | Response |
+|---|---|---|---|
+| Designers reject the render | Medium | Ends or reshapes the project | Test early (1.8), before any interface work |
+| The garment licence cannot be proven | High | Blocks release, not development | Start now, set a deadline, budget for a replacement |
+| Real artwork breaks assumptions that made-up designs did not | High | Rework in 1.3 to 1.5 | Get real designs before finishing Phase 1 |
+| Colours cannot match closely enough on a lit garment | Medium | Weakens trust with clients | Judge flat areas only, and say colours are approximate |
+| A replacement garment needs new measurements | Medium | Small rework | Keep them in one object (1.4) |
+| Phones run out of memory or are too slow | Low | Affects small screens only | Check in 5.5, then halve the texture size on phones |
+
+## Working rules
+
+- **One task, one pull request**, with its audit ID in the title.
+- **A render change needs a picture.** Add before and after images to the pull request. Passing tests do not prove it looks right.
+- **Done means** CI passes, the "Done when" line is true, and the build log has an entry.
+- **Read the Next.js guide first.** This version differs from most tutorials. See `node_modules/next/dist/docs/`.
+- **Do not add** a backend, generative AI in the render, runtime CDN files, or Pantone colours.
 
 ## Every audit finding, and where it is fixed
 
 | Finding | Task | Finding | Task |
 |---|---|---|---|
-| A-01 | 2.2 | A-11 | 2.4 |
-| A-02 | 1.4 | A-12 | 2.6 |
-| A-03 | 1.5, 1.7 | A-13 | 3.6 |
-| A-04 | 1.3 | A-14 | 4.2, 4.3 |
-| A-05 | 2.3 | A-15 | 0.3 |
-| A-06 | 0.4 | A-16 | 3.7 |
-| A-07 | 3.7 | A-17 | 2.1 |
-| A-08 | 0.1, 0.5, 1.2, 1.6 | A-18 | 0.6, 4.6 |
-| A-09 | 0.3 | A-19 | 0.7 |
-| A-10 | 2.5 | A-20 | 0.4, 0.7, 2.7, 3.4, 3.5, 4.4 |
+| A-01 | 2.1 | A-11 | 2.2 |
+| A-02 | 1.3 | A-12 | 2.4 |
+| A-03 | 1.4, 1.5 | A-13 | 3.5 |
+| A-04 | 1.6 | A-14 | 4.1, 4.2 |
+| A-05 | 2.2 | A-15 | 0.2 |
+| A-06 | 0.2 | A-16 | 3.6 |
+| A-07 | 3.3, 3.6 | A-17 | 2.1 |
+| A-08 | 0.1, 0.4, 1.1, 1.4 | A-18 | 0.3, 1.7, 4.3, 4.4 |
+| A-09 | 0.2 | A-19 | 0.5 |
+| A-10 | 2.3 | A-20 | 0.2, 0.5, 3.2 to 3.4 |
 
-## Start here
+---
 
-0.1, then 0.2. Collect five real designs and send the licence question (1.2) on the same day, because both depend on other people.
+## Appendix A: The height rule
+
+For `src/lib/drape.ts`. It works for artwork, where y grows downward, and for the mesh, where y grows upward.
+
+```ts
+export const YOKE = 0.28;
+
+/** Texture row t (0 = top edge, 1 = hem) to height. Level below the yoke, and never folds. */
+export function rowToHeight(top: number, shoulder: number, hem: number, t: number): number {
+  const level = shoulder + (hem - shoulder) * t;
+  const yokeLine = shoulder + (hem - shoulder) * YOKE;
+  const down = hem > shoulder;
+  // This column starts below the yoke, such as a deep armhole: hold its top edge until level passes it.
+  if (down ? top >= yokeLine : top <= yokeLine) return down ? Math.max(top, level) : Math.min(top, level);
+  return t >= YOKE ? level : top + (yokeLine - top) * (t / YOKE);
+}
+
+/** The reverse, for meshes that already have a shape. */
+export function heightToRow(top: number, shoulder: number, hem: number, y: number): number {
+  const t = (y - shoulder) / (hem - shoulder);
+  const yokeLine = shoulder + (hem - shoulder) * YOKE;
+  if (t >= YOKE || (hem > shoulder ? top >= yokeLine : top <= yokeLine)) return Math.min(1, Math.max(0, t));
+  return Math.min(YOKE, Math.max(0, (YOKE * (y - top)) / (yokeLine - top)));
+}
+```
+
+Two traps, both hit while planning:
+
+- **Do not smooth the blend** without testing it again. Both curved versions tried at this yoke height folded at the armhole.
+- **Handle deep columns first.** A column that starts below the yoke, like a basketball armhole, folds if the level rule is applied before the check for it. Include one in the "No folds" test.
+
+## Appendix B: The flank blend
+
+For `loadMesh.ts`. Returns -1 to 1 across the front. `z` is measured forward from the side seam.
+
+```ts
+function panelX(x: number, y: number, z: number): number {
+  const angle = (Math.atan2(Math.abs(x), Math.max(0, z)) * 180) / Math.PI;
+  const flank = smoothstep(angle, 40, 60);       // starts beside the chest
+  const belowArm = 1 - smoothstep(y, 0.15, 0.3); // off at the shoulders
+  const k = flank * belowArm;
+  const trueWidth = Math.min(1, Math.abs(x) / BODY_HALF_WIDTH);
+  const around = 0.7 + (0.3 * (angle - 49)) / 41; // 0.7 at 49°, 1 at the seam
+  return Math.sign(x) * (trueWidth * (1 - k) + around * k);
+}
+```
+
+These numbers fit the current garment file only. They belong in the garment description from 1.4.

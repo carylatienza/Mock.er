@@ -73,7 +73,7 @@ The test artwork has a straight band and straight lettering:
 
 **Cause:** two modules disagree about what a row of the texture means. `warp.ts` stops following the neckline 28% of the way down and treats rows as level from there. `jersey.ts` keeps stretching every column from its own top edge to the hem, so the same row sits lower under the neck. At chest height the difference is 0.098 units on a 1.24-unit garment, about 8% of its height.
 
-**Fix:** use one shared height function in both places. Check that it never folds back on itself at the armhole, where the drop (0.28) is deeper than at the neck (0.17). `loadMesh.ts` needs the same rule.
+**Fix:** use one shared height function in both places, and the same rule in `loadMesh.ts`. **Correction, 2026-12-26:** reusing today's easing curve folds the mesh at the armhole, where the drop (0.28) is deeper than at the neck (0.17). A straight-line blend does not. The tested code is in the [build plan](./build-plan.md#appendix-a-the-height-rule).
 
 ### A-03 · Artwork is squeezed at the centre of the chest
 
@@ -85,7 +85,7 @@ A circle comes out as an egg:
 
 **Cause:** `u` is computed from `sin(theta)`, which is only right for a round body. This body is a flattened superellipse. At the centre, one unit of `u` covers 0.696 world units, against 1.070 for one unit of `v`.
 
-**Fix:** compute `u` from the real x position: `u = (r(theta) * sin(theta) / chestRX + 1) / 2`. For a loaded model, use each vertex's x against the panel's half-width.
+**Fix:** compute `u` from the real x position: `u = (r(theta) * sin(theta) / chestRX + 1) / 2`. For a loaded model, use each vertex's x against the panel's half-width. **Correction, 2026-12-26:** on its own this swaps the squeeze for a stretch, because width and height are fitted separately. The garment's proportions must also be matched to the artwork (build plan, task 1.5).
 
 ### A-04 · False diagonal ribbing covers the fabric
 

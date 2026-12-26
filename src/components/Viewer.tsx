@@ -40,12 +40,14 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
   // A real garment mesh beats anything parametric for silhouette, so prefer one
   // if it is there. Absent (the default), fall back to the procedural panels
   // rather than rendering nothing.
-  const [glb, setGlb] = useState<LoadedJersey | null>(null);
+  // Undefined while loading, null when there is no usable file.
+  const [glb, setGlb] = useState<LoadedJersey | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
     loadJerseyGLB('/jersey.glb').then((r) => {
-      if (!alive || !r) return;
+      if (!alive) return;
       setGlb(r);
+      if (!r) return;
       console.info(
         `[mock.er] loaded /jersey.glb — ${r.triangles} triangles from ${r.meshes} mesh(es); UVs re-projected onto the panel contract.`,
       );
@@ -94,6 +96,18 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
     // eslint-disable-next-line react-hooks/immutability
     gfx.map.needsUpdate = true;
   }, [gfx, composite]);
+
+  // Counts finished renders on the canvas element, so scripts know when to look.
+  const settle = useRef(0);
+  useEffect(() => {
+    if (glb !== undefined) settle.current = 2;
+  }, [glb, composite]);
+  useFrame((state) => {
+    if (settle.current > 0 && --settle.current === 0) {
+      const { dataset } = state.gl.domElement;
+      dataset.revision = String(Number(dataset.revision ?? 0) + 1);
+    }
+  });
 
   useEffect(
     () => () => {
@@ -164,13 +178,11 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
       <directionalLight position={[-4, 2, 2]} intensity={0.9} />
       <directionalLight position={[0, 2, -5]} intensity={1.5} />
 
-      {glb ? (
-        <mesh geometry={glb.geometry} material={gfx.material} castShadow receiveShadow />
-      ) : (
+      {glb && <mesh geometry={glb.geometry} material={gfx.material} castShadow receiveShadow />}
+      {glb === null &&
         Object.entries(panels).map(([name, geometry]) => (
           <mesh key={name} geometry={geometry} material={gfx.material} castShadow receiveShadow />
-        ))
-      )}
+        ))}
 
       <ContactShadows position={[0, -0.75, 0]} opacity={0.45} scale={4} blur={2.4} far={1.2} />
       <OrbitControls

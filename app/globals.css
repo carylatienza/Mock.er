@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f7f5;
+  --foreground: #171717;
+  --border: #e8e8e5;
+  --muted: #737373;
+  --surface: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+input[type="range"] {
+  appearance: none;
+  background: transparent;
+  width: 100%;
+  height: 13px;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: #e8e8e5;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #171717;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  cursor: grab;
+}
+
+input[type="range"]:focus-visible {
+  outline: none;
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(23, 23, 23, 0.18);
+}
+
+@keyframes mkspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mkfade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.checker {
+  background-color: #fafafa;
+  background-image:
+    linear-gradient(45deg, #f0f0ee 25%, transparent 25%, transparent 75%, #f0f0ee 75%),
+    linear-gradient(45deg, #f0f0ee 25%, transparent 25%, transparent 75%, #f0f0ee 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
+}
+
+.stage-gradient {
+  background: #fcfcfb;
+  background-image: radial-gradient(120% 90% at 50% 8%, #ffffff 0%, #f4f4f1 62%, #edede9 100%);
+}

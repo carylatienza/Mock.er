@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { cutout } from '@/lib/texture';
+import { asCanvas } from '@/lib/texture';
 import type { Side, Upload } from '@/lib/useEditor';
 import { Icon, Spinner, TextButton } from './ui';
 
@@ -102,7 +102,7 @@ function Cutout({ upload, mode, label }: { upload: Upload; mode: 'wrap' | 'graph
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const cut = cutout(upload.art, mode === 'wrap' ? 'largest' : 'all');
+    const cut = asCanvas(mode === 'wrap' ? upload.art.jersey : upload.art.logo);
     const scale = Math.min(1, 320 / cut.height, 480 / cut.width);
     canvas.width = Math.max(1, Math.round(cut.width * scale));
     canvas.height = Math.max(1, Math.round(cut.height * scale));

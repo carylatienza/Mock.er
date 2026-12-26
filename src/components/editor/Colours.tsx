@@ -31,7 +31,7 @@ export default function Colours({ baseColor, side, setSide, hasBack }: Props) {
             Base <span className="font-mono uppercase">{base}</span>
           </p>
           <p className="font-mono text-label text-muted" title="A rough conversion, not a print proof">
-            <span className="sr-only">Approximate CMYK: </span>≈ C{c} M{m} Y{y} K{k}
+            About C{c} M{m} Y{y} K{k}
           </p>
         </div>
       </div>

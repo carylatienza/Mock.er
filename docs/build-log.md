@@ -6,6 +6,24 @@ Entries before 2026-12-26 were reconstructed from commit messages. Their "Checke
 
 ---
 
+## 2026-12-26 · Phase 4: speed and coverage · `build/phase-4`
+
+**Built / Fixed:** A-14, A-18, and tasks 4.1 to 4.5. Image work runs in a Web Worker, with a fallback on the page. The jersey is only drawn when something changes.
+
+| On this laptop | Before | After |
+|---|---|---|
+| Longest freeze during an upload | about 780 ms | under 50 ms |
+| Dragging a colour | 6 frames a second | 40 frames a second |
+| Drawing while nothing moves | constantly | never |
+
+**Changed from the plan:** the browser tests live in `tests/`, not `e2e/`. Model slimming was already done in Phase 0.
+
+**Checked:** 34 of 34 unit tests and 17 of 17 browser tests. `npm run speed` repeats the measurements. Colours were compared before and after: flat areas are identical, and under 1% of pixels, all on edges, differ slightly.
+
+**Left open:** speed has not been measured on a phone.
+
+---
+
 ## 2026-12-26 · Phase 3: the light interface · `build/phase-3`
 
 **Built / Fixed:** A-07, A-13, A-16, A-20, P-8, and tasks 3.2 to 3.6. Header, sidebar, cut-out preview, optional back, notices, view bar, sample design, and messages for every state, including browsers without 3D.

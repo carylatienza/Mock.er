@@ -5,12 +5,12 @@ import { chromium, firefox, webkit } from 'playwright';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-/** BROWSER picks the engine. Locally, Chromium means the installed Edge, which needs no download. */
+/** BROWSER picks the engine. Chromium means the installed Edge or Chrome, which needs no download. */
 export async function launch() {
   const name = process.env.BROWSER ?? 'chromium';
   const engine = { chromium, firefox, webkit }[name];
-  const useEdge = name === 'chromium' && process.platform === 'win32' && !process.env.CI;
-  const browser = await engine.launch(useEdge ? { channel: 'msedge' } : {});
+  const installed = process.platform === 'win32' ? 'msedge' : 'chrome'; // GitHub's machines include Chrome
+  const browser = await engine.launch(name === 'chromium' ? { channel: installed } : {});
   return { browser, close: () => browser.close() };
 }
 

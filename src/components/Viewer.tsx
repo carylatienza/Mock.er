@@ -7,7 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 
 import { JERSEY, buildJersey } from '@/lib/jersey';
-import { TEX_SIZE, drawComposite, makeFabricNormal, type CompositeOpts } from '@/lib/texture';
+import { TEX_SIZE, drawComposite, makeFabricNormal, type CompositeOpts, type PanelSize } from '@/lib/texture';
 import { azimuthOf, isBackVisible } from '@/lib/backVisible';
 import { EXPORT_SIZE, captioned, exportName, savePNG } from '@/lib/exportImage';
 import { PRESETS, viewAt, type Preset } from '@/lib/presets';
@@ -63,6 +63,11 @@ function canRender3D() {
   }
 }
 
+function repaint(map: THREE.CanvasTexture, composite: CompositeOpts, panel: PanelSize) {
+  drawComposite(map.image as HTMLCanvasElement, composite, panel);
+  map.needsUpdate = true; // three.js sends it to the graphics card on the next draw
+}
+
 type SceneProps = {
   composite: CompositeOpts;
   handleRef: React.RefObject<ViewerHandle | null>;
@@ -74,7 +79,7 @@ type SceneProps = {
 };
 
 function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
-  const { gl, scene, camera, size } = useThree();
+  const { gl, scene, camera, size, invalidate } = useThree(); // frames are drawn on request: see frameloop below
   const controls = useRef<OrbitControlsImpl>(null);
   const panels = useMemo(() => buildJersey(), []);
 
@@ -106,7 +111,10 @@ function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
     canvas.width = canvas.height = TEX_SIZE;
 
     const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
+    // Sent as plain values and converted to linear light in the shader (see `defines`
+    // below). Marked as sRGB, the browser converts all 4 million pixels itself, which
+    // drops dragging a colour from about 40 frames a second to 6.
+    map.colorSpace = THREE.NoColorSpace;
     map.anisotropy = gl.capabilities.getMaxAnisotropy();
 
     const normalMap = new THREE.CanvasTexture(makeFabricNormal());
@@ -127,7 +135,10 @@ function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
       side: THREE.DoubleSide,
     });
 
-    return { canvas, map, normalMap, material };
+    // three.js has this switch for video, which has the same problem.
+    material.defines = { ...material.defines, DECODE_VIDEO_TEXTURE: '' };
+
+    return { map, normalMap, material };
   }, [gl]);
 
   const panel = glb ? TEE_PANEL : FALLBACK_PANEL;
@@ -140,24 +151,30 @@ function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
   const fit = Math.sqrt(Math.min(MAX_FIT, Math.max(MIN_FIT, ratio)));
   const derived = composite.front !== null && composite.back === null;
 
-  // Redraw the 2048² atlas only when the composite inputs actually change.
-  // Flagging it every frame would re-upload 16MB to the GPU per tick.
+  // Repaint the 2048² texture only when something on it changed, and inside a frame:
+  // several quick changes then cost one repaint, and never add to an interface update.
+  const stale = useRef(true);
   useEffect(() => {
-    drawComposite(gfx.canvas, composite, panel);
-    // three.js needs an explicit re-upload flag; mutated in place by design.
-    // eslint-disable-next-line react-hooks/immutability
-    gfx.map.needsUpdate = true;
-  }, [gfx, composite, panel]);
+    stale.current = true;
+    invalidate();
+  }, [gfx, composite, panel, invalidate]);
+  useFrame(() => {
+    if (!stale.current) return;
+    stale.current = false;
+    repaint(gfx.map, composite, panel);
+  });
 
   // Counts finished renders on the canvas element, so scripts know when to look.
   const settle = useRef(0);
   useEffect(() => {
     if (glb !== undefined) settle.current = 2;
-  }, [glb, composite]);
+    invalidate();
+  }, [glb, composite, invalidate]);
   useEffect(() => {
     if (glb !== undefined) onReady();
   }, [glb, onReady]);
   useFrame((state) => {
+    if (settle.current > 1) invalidate();
     if (settle.current > 0 && --settle.current === 0) {
       const { dataset } = state.gl.domElement;
       dataset.revision = String(Number(dataset.revision ?? 0) + 1);
@@ -180,7 +197,8 @@ function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
   useEffect(() => {
     camera.position.multiplyScalar(pull / pulled.current);
     pulled.current = pull;
-  }, [camera, pull]);
+    invalidate();
+  }, [camera, pull, invalidate]);
 
   type Move = { view: Preset; from: THREE.Spherical; to: THREE.Spherical; start: number };
   const move = useRef<Move | null>(null);
@@ -198,7 +216,9 @@ function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
   }, [camera]);
   useFrame(() => {
     const m = move.current;
-    if (m) place(m, Math.min(1, (performance.now() - m.start) / MOVE_MS));
+    if (!m) return;
+    place(m, Math.min(1, (performance.now() - m.start) / MOVE_MS));
+    invalidate(); // once more after arriving, so the shadow and controls catch up
   });
 
   useEffect(() => {
@@ -220,6 +240,7 @@ function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
           start: performance.now(),
         };
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) place(move.current, 1);
+        invalidate();
       },
       async exportPNG() {
         if (move.current) place(move.current, 1); // never save a half-finished turn
@@ -256,7 +277,7 @@ function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
     return () => {
       ref.current = null;
     };
-  }, [camera, derived, gl, handleRef, place, pull, scene]);
+  }, [camera, derived, gl, handleRef, invalidate, place, pull, scene]);
 
   // Read from the camera itself, so the interface cannot claim a view it is not showing.
   const looked = useRef('');
@@ -329,6 +350,8 @@ export default function Viewer({ onUnsupported, ...scene }: SceneProps & { onUns
   return (
     <Canvas
       shadows
+      // A still jersey costs nothing: battery and fan noise matter on laptops and phones.
+      frameloop="demand"
       dpr={[1, 2]}
       camera={{ position: cameraFor(PRESETS['3/4']).toArray(), fov: FOV }}
       // Required, or copying the canvas gives a blank image.

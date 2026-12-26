@@ -1,9 +1,7 @@
-import type { LoadedImage } from './loadImage.ts';
-
 const W = 1200, H = 1300, LEFT = 280, RIGHT = 920, TOP = 120, BOTTOM = 1180;
 
 /** A made-up sleeveless design, drawn here so there is no file to license or download. */
-export async function sampleArtwork(): Promise<LoadedImage> {
+export async function sampleArtwork(): Promise<ImageData> {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -31,5 +29,5 @@ export async function sampleArtwork(): Promise<LoadedImage> {
   ctx.fillText('NORTHSIDE', 600, TOP + 462);
   ctx.font = font.replace('100px', '380px');
   ctx.fillText('24', 600, TOP + 875);
-  return { image: ctx.getImageData(0, 0, W, H), width: W, height: H };
+  return ctx.getImageData(0, 0, W, H);
 }

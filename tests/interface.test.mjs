@@ -189,9 +189,70 @@ test('with reduced motion, the camera jumps', async () => {
   });
 });
 
+/** The longest time the page could not respond, in ms, while `run` was going on. */
+async function longestFreeze(page, run) {
+  await page.evaluate(() => {
+    window.tasks = [0];
+    new PerformanceObserver((list) => window.tasks.push(...list.getEntries().map((e) => e.duration))).observe({ type: 'longtask' });
+  });
+  await run();
+  await page.waitForTimeout(500);
+  return page.evaluate(() => Math.max(...window.tasks));
+}
+
+test('uploading does not freeze the page', async () => {
+  let withWorker, without;
+  await withPage(DESKTOP, async (page) => {
+    withWorker = await longestFreeze(page, () => upload(page, fixture('tank')));
+  });
+  await withPage(DESKTOP, async (page) => {
+    await page.evaluate(() => { delete window.Worker; });
+    without = await longestFreeze(page, () => upload(page, fixture('tank')));
+  });
+  // Compared with doing the same work on the page, so the speed of the machine does not matter.
+  assert.ok(withWorker < without / 3, `froze for ${withWorker} ms, against ${without} ms without the worker`);
+});
+
+test('uploads still work when the worker cannot start', async () => {
+  await withPage(DESKTOP, async (page) => {
+    await page.evaluate(() => {
+      window.Worker = class {
+        postMessage() { setTimeout(() => this.onerror(new Event('error'))); }
+        terminate() {}
+      };
+    });
+    await upload(page, fixture('tank'));
+    await page.getByTitle('tank.png').waitFor();
+    await page.locator('input[type=file]').first().setInputFiles(fixture('corrupt'));
+    await page.getByText('We couldn’t open that file.').waitFor();
+  });
+});
+
+test('nothing is drawn while nothing changes', async () => {
+  await withPage(DESKTOP, async (page) => {
+    await upload(page, fixture('tank'));
+    await goTo(page, 'Back');
+    const draws = await page.evaluate(async () => {
+      let n = 0;
+      for (const name of ['drawArrays', 'drawElements']) {
+        const real = WebGL2RenderingContext.prototype[name];
+        WebGL2RenderingContext.prototype[name] = function (...args) { n++; return real.apply(this, args); };
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+      const idle = n;
+      document.querySelector('[aria-label=View] button').click();
+      await new Promise((r) => setTimeout(r, 600));
+      return { idle, turning: n - idle };
+    });
+    assert.equal(draws.idle, 0);
+    assert.ok(draws.turning > 0, 'the check itself saw no drawing');
+  });
+});
+
 test('a slow upload never replaces a newer one', async () => {
   await withPage(DESKTOP, async (page) => {
     await page.evaluate(() => {
+      delete window.Worker; // so that decoding can be slowed down from here
       const real = window.createImageBitmap;
       let first = true;
       window.createImageBitmap = async (...args) => {

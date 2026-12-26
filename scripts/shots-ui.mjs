@@ -33,7 +33,7 @@ const STATES = {
     dispatchEvent(new DragEvent('dragenter', { dataTransfer }));
   }),
   working: async (page) => {
-    await page.evaluate(() => { window.createImageBitmap = () => new Promise(() => {}); });
+    await page.evaluate(() => { Worker.prototype.postMessage = () => {}; });
     await page.locator('input[type=file]').first().setInputFiles(fixture('tank'));
   },
   'no-3d': async (page) => {

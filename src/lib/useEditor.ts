@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { processArtwork, type Artwork } from './artwork';
+import type { Artwork } from './artwork';
 import type { RGB } from './color';
-import { loadImage, type LoadedImage } from './loadImage';
 import type { NoticeId } from './notices';
+import { prepareArtwork } from './prepareArtwork';
 import type { CompositeOpts, Nudge } from './texture';
 
 export type Side = 'front' | 'back';
@@ -26,15 +26,14 @@ export function useEditor() {
   // Counts uploads, so a slow one cannot replace a newer one.
   const latest = useRef(0);
 
-  const add = useCallback(async (which: Side, name: string, load: () => Promise<LoadedImage>) => {
+  const add = useCallback(async (which: Side, name: string, source: File | Promise<ImageData>) => {
     const job = ++latest.current;
     const report = (ids: NoticeId[]) =>
       setRaised((all) => [...all.filter((n) => n.side !== which && n.side), ...ids.map((id) => ({ id, side: which }))]);
     setBusy(which);
     try {
-      const { image, width, height } = await load();
+      const { art, width, height } = await prepareArtwork(await source);
       if (job !== latest.current) return;
-      const art = processArtwork(image);
       report(art.notices);
       const upload = { art, name, width, height };
       if (which === 'back') {
@@ -52,9 +51,9 @@ export function useEditor() {
     }
   }, []);
 
-  const upload = useCallback((which: Side, file: File) => add(which, file.name, () => loadImage(file)), [add]);
+  const upload = useCallback((which: Side, file: File) => add(which, file.name, file), [add]);
   const trySample = useCallback(
-    () => add('front', 'Sample design', async () => (await import('./sample')).sampleArtwork()),
+    () => add('front', 'Sample design', import('./sample').then((m) => m.sampleArtwork())),
     [add],
   );
 

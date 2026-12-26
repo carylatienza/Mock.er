@@ -1,9 +1,9 @@
 import { PANEL_SIZE, type Artwork } from './artwork.ts';
 import { fitRect, rgbToHex, type RGB } from './color.ts';
-import { deriveBack } from './deriveBack.ts';
-import { withoutFringe } from './segment.ts';
+import { ARMPIT } from './deriveBack.ts';
 
 const P = PANEL_SIZE;
+const SIDE_PANEL = 0.18; // width of a painted side panel, as a share of the back
 export const TEX_SIZE = P * 2;
 
 // UV contract: v runs bottom-up, canvas y runs top-down, hence the v0.5-1.0 islands
@@ -42,22 +42,27 @@ export function drawComposite(canvas: HTMLCanvasElement, opts: CompositeOpts, pa
   ctx.fillStyle = rgbToHex(...baseColor);
   for (const r of [F, B]) ctx.fillRect(r.x, r.y, r.w, r.h);
 
-  const wrapped = opts.mode === 'wrap' ? front?.warped ?? null : null;
+  const wrap = opts.mode === 'wrap';
   if (front) {
-    if (wrapped) ctx.drawImage(asCanvas(wrapped), F.x, F.y);
+    if (wrap && front.warped) ctx.drawImage(asCanvas(front.warped), F.x, F.y);
     else drawGraphic(ctx, front, F, panel, opts.nudge);
   }
   if (back) {
     if (back.warped) ctx.drawImage(asCanvas(back.warped), B.x, B.y);
     else drawGraphic(ctx, back, B, panel, { x: 0, y: 0, scale: 1 });
-  } else {
-    ctx.putImageData(deriveBack(wrapped, baseColor, front ? sideOverride : null, P), B.x, B.y);
+  } else if (front) {
+    if (wrap && front.derived) ctx.drawImage(asCanvas(front.derived), B.x, B.y);
+    if (sideOverride) {
+      ctx.fillStyle = rgbToHex(...sideOverride);
+      const w = Math.round(B.w * SIDE_PANEL), y = Math.round(B.h * ARMPIT);
+      for (const x of [B.x, B.x + B.w - w]) ctx.fillRect(x, B.y + y, w, B.h - y);
+    }
   }
 }
 
 /** Places a logo on the chest: centred, a little above the middle, and never stretched. */
 function drawGraphic(ctx: CanvasRenderingContext2D, art: Artwork, r: { x: number; y: number; w: number; h: number }, panel: PanelSize, n: Nudge) {
-  const cut = cutout(art);
+  const cut = asCanvas(art.logo);
   const box = { w: panel.w * 0.7, h: panel.h * 0.5 };
   // Fit in garment units, then convert: the island is square but the panel is not.
   const f = fitRect(cut.width, cut.height, box.w, box.h);
@@ -72,7 +77,8 @@ function drawGraphic(ctx: CanvasRenderingContext2D, art: Artwork, r: { x: number
 }
 
 const canvases = new WeakMap<ImageData, HTMLCanvasElement>();
-function asCanvas(img: ImageData): HTMLCanvasElement {
+/** Canvases can be scaled as they are drawn and ImageData cannot. Kept per image, so this is done once. */
+export function asCanvas(img: ImageData): HTMLCanvasElement {
   let c = canvases.get(img);
   if (!c) {
     c = document.createElement('canvas');
@@ -80,35 +86,6 @@ function asCanvas(img: ImageData): HTMLCanvasElement {
     c.getContext('2d')?.putImageData(img, 0, 0);
     canvases.set(img, c);
   }
-  return c;
-}
-
-const cutouts = { all: new WeakMap<Artwork, HTMLCanvasElement>(), largest: new WeakMap<Artwork, HTMLCanvasElement>() };
-/**
- * The artwork without its background, cropped to what is left. The original if that failed.
- * `all` keeps every piece, for a logo. `largest` is the one piece a full design is wrapped from.
- */
-export function cutout(art: Artwork, keep: 'all' | 'largest' = 'all'): HTMLCanvasElement {
-  let c = cutouts[keep].get(art);
-  if (c) return c;
-  const { image, mask, notices } = art;
-  const { alpha, bbox } = keep === 'all' ? mask.pieces : mask;
-  if (notices.includes('background') || bbox.maxX < 0) {
-    c = asCanvas(image);
-  } else {
-    c = document.createElement('canvas');
-    c.width = bbox.maxX - bbox.minX + 1;
-    c.height = bbox.maxY - bbox.minY + 1;
-    const clean = withoutFringe(image.data, alpha, image.width, image.height);
-    const cut = new ImageData(c.width, c.height);
-    for (let y = 0, o = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, o += 4) {
-      const i = (y + bbox.minY) * image.width + x + bbox.minX;
-      cut.data.set(clean.subarray(i * 4, i * 4 + 3), o);
-      cut.data[o + 3] = alpha[i];
-    }
-    c.getContext('2d')?.putImageData(cut, 0, 0);
-  }
-  cutouts[keep].set(art, c);
   return c;
 }
 

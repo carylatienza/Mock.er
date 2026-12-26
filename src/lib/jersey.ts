@@ -1,7 +1,11 @@
 import * as THREE from 'three';
+import { rowToHeight } from './drape.ts';
+import { weaveUV } from './panels.ts';
 
 /**
  * Procedural short-sleeve team jersey.
+ *
+ * The fallback for when no garment file is available (see loadMesh.ts).
  *
  * UV CONTRACT (fixed — the texture pipeline is written against this):
  *
@@ -11,6 +15,9 @@ import * as THREE from 'three';
  *   | Back   | u 0.5-1.0, v 0.5-1.0 |
  *   | Side L | u 0.0-0.5, v 0.0-0.5 |
  *   | Side R | u 0.5-1.0, v 0.0-0.5 |
+ *
+ * Front and back each run from side seam to side seam. The sleeves use the side
+ * islands.
  *
  * Within every island the TOP of the rect is the garment's top edge (neckline /
  * shoulder line) and the BOTTOM is the hem; u runs across the panel's width, in
@@ -26,10 +33,6 @@ import * as THREE from 'three';
  *   - sleeve cross-sections are ellipses flattened front-to-back, tapering to the
  *     cuff, with the cap's top edge meeting the body exactly at the shoulder;
  *   - the hem is capped, so the garment does not read as an open box.
- *
- * ponytail: procedural stand-in. Upgrade path is a properly UV-unwrapped .glb
- * (real shoulder seams, collar rib, cuff hem) honoring this same contract — swap
- * buildJersey() for a loader, keep the four-island layout and the v=top rule.
  */
 
 /** Tuning knobs. World units; the mesh is centered on the origin. */
@@ -76,12 +79,11 @@ export const JERSEY = {
 const DEG = Math.PI / 180;
 const SEG_T = 40; // rings from hem to top edge
 const SEG_A_FRONT = 64; // angular segments across the 180-degree front
-const SEG_A_BACK = 32; // across the 80-degree back
-const SEG_A_SIDE = 20; // per 50-degree side flank
+const SEG_A_BACK = 64; // and across the back
 const SEG_SLEEVE_A = 24; // around the sleeve tube
 const SEG_SLEEVE_L = 12; // along it
-// Triangles: front 5120 + back 2560 + sides 1600x2 + sleeves 576x2 + hem cap 96
-// => 12,128 total, well under the ~50k ceiling in the PRD.
+// Triangles: front 5120 + back 5120 + sleeves 576x2 + hem cap 96
+// => 11,488 total, well under the ~50k ceiling in the PRD.
 
 /** Superellipse ring radius at `theta`, measured from +Z (front centre) toward +X. */
 function ringRadius(theta: number): number {
@@ -158,16 +160,18 @@ function heightScale(t: number): number {
 
 /**
  * One indexed body panel. `uvRect` is [u0, v0, u1, v1] of its island; t (0 = hem,
- * 1 = top edge) maps straight onto v0..v1, which is the contract's v=top rule.
+ * 1 = top edge) maps straight onto v0..v1, which is the contract's v=top rule. The
+ * height of each row comes from drape.ts, so it agrees with the artwork.
  */
 function buildPanel(
   thetaStart: number,
   thetaEnd: number,
   segA: number,
   uvRect: readonly [number, number, number, number],
-  project = false,
 ): THREE.BufferGeometry {
   const [u0, v0, u1, v1] = uvRect;
+  // The back is seen from behind, so x runs the other way across its island.
+  const facing = Math.cos((thetaStart + thetaEnd) / 2) > 0 ? 1 : -1;
   const cols = segA + 1;
   const rows = SEG_T + 1;
   const positions = new Float32Array(cols * rows * 3);
@@ -181,11 +185,10 @@ function buildPanel(
     const sx = Math.sin(theta);
     const cz = Math.cos(theta);
     const yTop = topEdge(theta);
-    // A front-view photo is a projection: a point at angle theta lands at
-    // x proportional to sin(theta). Undoing that here means the artwork keeps its
-    // proportions instead of being stretched toward the silhouette edges.
-    const uT = project ? (Math.sin(theta) + 1) / 2 : a;
-    const u = THREE.MathUtils.lerp(u0, u1, uT);
+    // Flat artwork is a front view, so u follows the true x position. The body is a
+    // flattened oval, so using the angle alone would squeeze the chest.
+    const across = (r * sx) / JERSEY.chestRX;
+    const u = THREE.MathUtils.lerp(u0, u1, (facing * across + 1) / 2);
 
     for (let it = 0; it < rows; it++) {
       const t = it / SEG_T;
@@ -193,7 +196,7 @@ function buildPanel(
       const i = ia * rows + it;
       positions[i * 3] = rr * sx;
       // t=1 lands on the top edge whatever the angle — the v=1 landmark.
-      positions[i * 3 + 1] = THREE.MathUtils.lerp(JERSEY.hemY, yTop, t);
+      positions[i * 3 + 1] = rowToHeight(yTop, JERSEY.shoulderY, JERSEY.hemY, 1 - t);
       positions[i * 3 + 2] = rr * cz;
       uvs[i * 2] = u;
       uvs[i * 2 + 1] = THREE.MathUtils.lerp(v0, v1, t);
@@ -342,50 +345,31 @@ function finish(
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeVertexNormals();
-  return geo;
+  // Unindexed because the weave needs its own projection per triangle.
+  const flat = geo.toNonIndexed();
+  geo.dispose();
+  flat.setAttribute('uv1', new THREE.BufferAttribute(weaveUV(flat.getAttribute('position').array, flat.getAttribute('normal').array), 2));
+  return flat;
 }
 
 export type JerseyPanels = {
   front: THREE.BufferGeometry;
   back: THREE.BufferGeometry;
-  sideL: THREE.BufferGeometry;
-  sideR: THREE.BufferGeometry;
   sleeveL: THREE.BufferGeometry;
   sleeveR: THREE.BufferGeometry;
   hem: THREE.BufferGeometry;
 };
 
 /**
- * sideR is the +X flank, sideL the -X flank — L/R as seen by a viewer facing the
+ * sleeveR is on the +X side, sleeveL on -X — L/R as seen by a viewer facing the
  * front of the jersey, not the wearer's own left and right.
  */
 export function buildJersey(): JerseyPanels {
   return {
-    front: buildPanel(-90 * DEG, 90 * DEG, SEG_A_FRONT, [0.0, 0.5, 0.5, 1.0], true),
-    sideR: buildPanel(90 * DEG, 140 * DEG, SEG_A_SIDE, [0.5, 0.0, 1.0, 0.5]),
-    back: buildPanel(140 * DEG, 220 * DEG, SEG_A_BACK, [0.5, 0.5, 1.0, 1.0]),
-    sideL: buildPanel(220 * DEG, 270 * DEG, SEG_A_SIDE, [0.0, 0.0, 0.5, 0.5]),
+    front: buildPanel(-90 * DEG, 90 * DEG, SEG_A_FRONT, [0.0, 0.5, 0.5, 1.0]),
+    back: buildPanel(90 * DEG, 270 * DEG, SEG_A_BACK, [0.5, 0.5, 1.0, 1.0]),
     sleeveL: buildSleeve(-1, [0.0, 0.0, 0.5, 0.5]),
     sleeveR: buildSleeve(1, [0.5, 0.0, 1.0, 0.5]),
     hem: buildHemCap(),
-  };
-}
-
-export type PanelCount = { vertices: number; triangles: number };
-
-/** Self-check: vertex and triangle counts per panel. */
-export function panelCounts(panels: JerseyPanels): Record<keyof JerseyPanels, PanelCount> {
-  const count = (g: THREE.BufferGeometry): PanelCount => ({
-    vertices: g.getAttribute('position').count,
-    triangles: (g.getIndex()?.count ?? 0) / 3,
-  });
-  return {
-    front: count(panels.front),
-    back: count(panels.back),
-    sideL: count(panels.sideL),
-    sideR: count(panels.sideR),
-    sleeveL: count(panels.sleeveL),
-    sleeveR: count(panels.sleeveR),
-    hem: count(panels.hem),
   };
 }

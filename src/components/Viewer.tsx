@@ -6,15 +6,26 @@ import { ContactShadows, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 
-import { buildJersey } from '@/lib/jersey';
+import { JERSEY, buildJersey } from '@/lib/jersey';
 import { TEX_SIZE, drawComposite, makeFabricNormal, type CompositeOpts } from '@/lib/texture';
 import { PRESETS, type Preset } from '@/lib/presets';
 import { loadJerseyGLB, type LoadedJersey } from '@/lib/loadMesh';
+import { TEE } from '@/lib/panels';
+import { bodyAspect, canWarp } from '@/lib/warp';
 
 // Fixed export size so a client deliverable does not vary with window size.
 const EXPORT_SIZE = 1600;
 const CAM_DIST = 3.1;
 const CAM_HEIGHT = 0.35;
+
+// Front panel size of each garment, in world units.
+const TEE_PANEL = { w: TEE.bodyHalfWidth * 2, h: TEE.height };
+const FALLBACK_PANEL = { w: JERSEY.chestRX * 2, h: JERSEY.shoulderY - JERSEY.hemY };
+
+// How far the garment may change shape to match the artwork. Past this it stops
+// looking like a jersey, so some distortion is accepted instead.
+const MIN_FIT = 0.8;
+const MAX_FIT = 1.25;
 
 export type ViewerHandle = {
   goTo: (preset: Preset) => void;
@@ -44,12 +55,12 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
   const [glb, setGlb] = useState<LoadedJersey | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
-    loadJerseyGLB('/jersey.glb').then((r) => {
+    loadJerseyGLB(TEE).then((r) => {
       if (!alive) return;
       setGlb(r);
       if (!r) return;
       console.info(
-        `[mock.er] loaded /jersey.glb — ${r.triangles} triangles from ${r.meshes} mesh(es); UVs re-projected onto the panel contract.`,
+        `[mock.er] loaded ${TEE.url} — ${r.triangles} triangles from ${r.meshes} mesh(es); UVs re-projected onto the panel contract.`,
       );
     });
     return () => {
@@ -71,9 +82,10 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
     const normalMap = new THREE.CanvasTexture(makeFabricNormal());
     normalMap.colorSpace = THREE.NoColorSpace;
     normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
-    // 24 tiled the 8-thread weave ~192x across a panel, which moires into
-    // visible ribbing at screen resolution. 9 keeps it readable as cloth.
-    normalMap.repeat.set(9, 9);
+    // The weave has its own UVs in world units. Ten tiles per unit is fine enough
+    // to read as cloth, and coarse enough not to moire into ribbing on screen.
+    normalMap.channel = 1;
+    normalMap.repeat.set(10, 10);
 
     const material = new THREE.MeshStandardMaterial({
       map,
@@ -88,14 +100,26 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
     return { canvas, map, normalMap, material };
   }, [gl]);
 
+  const panel = glb ? TEE_PANEL : FALLBACK_PANEL;
+
+  // Width and height are fitted separately, so artwork of another shape would come
+  // out stretched. A shirt cut slightly wider looks normal and a stretched number
+  // does not, so the garment changes shape instead of the artwork.
+  const { mask, mode } = composite;
+  const fit = useMemo(() => {
+    if (mode !== 'wrap' || !mask || !canWarp(mask)) return 1;
+    const ratio = bodyAspect(mask) / (panel.w / panel.h);
+    return Math.sqrt(Math.min(MAX_FIT, Math.max(MIN_FIT, ratio)));
+  }, [mask, mode, panel]);
+
   // Redraw the 2048² atlas only when the composite inputs actually change.
   // Flagging it every frame would re-upload 16MB to the GPU per tick.
   useEffect(() => {
-    drawComposite(gfx.canvas, composite);
+    drawComposite(gfx.canvas, composite, panel);
     // three.js needs an explicit re-upload flag; mutated in place by design.
     // eslint-disable-next-line react-hooks/immutability
     gfx.map.needsUpdate = true;
-  }, [gfx, composite]);
+  }, [gfx, composite, panel]);
 
   // Counts finished renders on the canvas element, so scripts know when to look.
   const settle = useRef(0);
@@ -174,15 +198,18 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
       {/* Three-point studio rig. No HDRI: drei's <Environment preset> fetches
           from a CDN at runtime, which breaks the client-only guarantee. */}
       <ambientLight intensity={0.55} />
-      <directionalLight position={[3, 4, 4]} intensity={2.4} castShadow />
+      {/* normalBias stops the garment shadowing itself in diagonal stripes. */}
+      <directionalLight position={[3, 4, 4]} intensity={2.4} castShadow shadow-normalBias={0.03} />
       <directionalLight position={[-4, 2, 2]} intensity={0.9} />
       <directionalLight position={[0, 2, -5]} intensity={1.5} />
 
+      <group scale={[fit, 1 / fit, fit]}>
       {glb && <mesh geometry={glb.geometry} material={gfx.material} castShadow receiveShadow />}
       {glb === null &&
         Object.entries(panels).map(([name, geometry]) => (
           <mesh key={name} geometry={geometry} material={gfx.material} castShadow receiveShadow />
         ))}
+      </group>
 
       <ContactShadows position={[0, -0.75, 0]} opacity={0.45} scale={4} blur={2.4} far={1.2} />
       <OrbitControls

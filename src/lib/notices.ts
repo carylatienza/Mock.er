@@ -4,7 +4,7 @@ import type { Mask } from './segment.ts';
 export const NOTICES = {
   empty: { title: 'We couldn’t find any artwork.', next: 'Check that the image isn’t blank.' },
   background: { title: 'We couldn’t separate the jersey from its background.', next: 'Try a transparent PNG.' },
-  small: { title: 'This looks like a logo, not a full jersey.', next: 'Switch to Graphic to place it on the chest.' },
+  small: { title: 'This looks like a logo, not a full jersey.', next: 'Place it on the chest instead.' },
   baked: { title: 'This image already has shadows, so it may look muddy.', next: 'Flat artwork works best.' },
   unreadable: { title: 'We couldn’t open that file.', next: 'Try a PNG or JPG.' },
   export: { title: 'We couldn’t save the image.', next: 'Try again, or try another browser.' },

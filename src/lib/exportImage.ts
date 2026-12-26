@@ -1,4 +1,4 @@
-import { PRESETS } from './presets.ts';
+import { viewAt } from './presets.ts';
 
 // Fixed so a client deliverable does not vary with window size.
 export const EXPORT_SIZE = 1600;
@@ -6,8 +6,7 @@ export const CAPTION = 'Back derived from front artwork';
 
 /** Named by view, so a folder of exports says what each one is. */
 export function exportName(azimuthDeg: number, derived: boolean): string {
-  const off = (deg: number) => Math.abs(((azimuthDeg - deg + 540) % 360) - 180);
-  const view = Object.entries(PRESETS).find(([, deg]) => off(deg) < 1)?.[0].replace('/', '-') ?? 'custom';
+  const view = viewAt(azimuthDeg)?.replace('/', '-') ?? 'custom';
   return `mocker-${view}${derived ? '-derived' : ''}.png`;
 }
 

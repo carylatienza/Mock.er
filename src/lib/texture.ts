@@ -1,6 +1,7 @@
 import { PANEL_SIZE, type Artwork } from './artwork.ts';
 import { fitRect, rgbToHex, type RGB } from './color.ts';
 import { deriveBack } from './deriveBack.ts';
+import { withoutFringe } from './segment.ts';
 
 const P = PANEL_SIZE;
 export const TEX_SIZE = P * 2;
@@ -82,28 +83,32 @@ function asCanvas(img: ImageData): HTMLCanvasElement {
   return c;
 }
 
-const cutouts = new WeakMap<Artwork, HTMLCanvasElement>();
-/** The artwork without its background, cropped to what is left. The original if that failed. */
-export function cutout(art: Artwork): HTMLCanvasElement {
-  let c = cutouts.get(art);
+const cutouts = { all: new WeakMap<Artwork, HTMLCanvasElement>(), largest: new WeakMap<Artwork, HTMLCanvasElement>() };
+/**
+ * The artwork without its background, cropped to what is left. The original if that failed.
+ * `all` keeps every piece, for a logo. `largest` is the one piece a full design is wrapped from.
+ */
+export function cutout(art: Artwork, keep: 'all' | 'largest' = 'all'): HTMLCanvasElement {
+  let c = cutouts[keep].get(art);
   if (c) return c;
   const { image, mask, notices } = art;
-  const { alpha, bbox } = mask.pieces;
+  const { alpha, bbox } = keep === 'all' ? mask.pieces : mask;
   if (notices.includes('background') || bbox.maxX < 0) {
     c = asCanvas(image);
   } else {
     c = document.createElement('canvas');
     c.width = bbox.maxX - bbox.minX + 1;
     c.height = bbox.maxY - bbox.minY + 1;
+    const clean = withoutFringe(image.data, alpha, image.width, image.height);
     const cut = new ImageData(c.width, c.height);
     for (let y = 0, o = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, o += 4) {
       const i = (y + bbox.minY) * image.width + x + bbox.minX;
-      cut.data.set(image.data.subarray(i * 4, i * 4 + 3), o);
+      cut.data.set(clean.subarray(i * 4, i * 4 + 3), o);
       cut.data[o + 3] = alpha[i];
     }
     c.getContext('2d')?.putImageData(cut, 0, 0);
   }
-  cutouts.set(art, c);
+  cutouts[keep].set(art, c);
   return c;
 }
 

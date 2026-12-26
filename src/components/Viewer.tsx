@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -10,12 +10,17 @@ import { JERSEY, buildJersey } from '@/lib/jersey';
 import { TEX_SIZE, drawComposite, makeFabricNormal, type CompositeOpts } from '@/lib/texture';
 import { azimuthOf, isBackVisible } from '@/lib/backVisible';
 import { EXPORT_SIZE, captioned, exportName, savePNG } from '@/lib/exportImage';
-import { PRESETS, type Preset } from '@/lib/presets';
+import { PRESETS, viewAt, type Preset } from '@/lib/presets';
 import { loadJerseyGLB, type LoadedJersey } from '@/lib/loadMesh';
 import { TEE } from '@/lib/panels';
 
 const CAM_DIST = 3.1;
 const CAM_HEIGHT = 0.35;
+const FOV = 35;
+const HALF_WIDTH = 0.72; // half of the widest jersey, sleeves included, plus a margin
+const HALF_HEIGHT = 0.64; // half of the jersey's height, plus a margin
+const BARS = 156; // px kept clear for the label above the jersey and the view bar below
+const MOVE_MS = 300;
 
 // Front panel size of each garment, in world units.
 const TEE_PANEL = { w: TEE.bodyHalfWidth * 2, h: TEE.height };
@@ -32,19 +37,44 @@ export type ViewerHandle = {
   exportPNG: () => Promise<void>;
 };
 
-function cameraFor(azimuthDeg: number) {
+const HALF_VIEW = Math.tan((FOV * Math.PI) / 360) * CAM_DIST; // half the height in view at CAM_DIST
+
+/** How much further back the camera goes so a small screen never crops or covers the jersey. */
+function pullBack({ width, height }: { width: number; height: number }) {
+  const h = Math.max(height, BARS + 80);
+  return Math.max(1, (HALF_WIDTH / HALF_VIEW) * (h / Math.max(1, width)), (HALF_HEIGHT / HALF_VIEW) * (h / (h - BARS)));
+}
+
+function cameraFor(azimuthDeg: number, pull = 1) {
   const a = (azimuthDeg * Math.PI) / 180;
-  return new THREE.Vector3(Math.sin(a) * CAM_DIST, CAM_HEIGHT, Math.cos(a) * CAM_DIST);
+  return new THREE.Vector3(Math.sin(a) * CAM_DIST, CAM_HEIGHT, Math.cos(a) * CAM_DIST).multiplyScalar(pull);
+}
+
+const LEVEL = cameraFor(0).normalize().y;
+
+/** three.js needs WebGL 2 and throws without it. */
+function canRender3D() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext(); // browsers allow only a few at once
+    return gl !== null;
+  } catch {
+    return false;
+  }
 }
 
 type SceneProps = {
   composite: CompositeOpts;
   handleRef: React.RefObject<ViewerHandle | null>;
-  onBackVisible: (visible: boolean) => void;
+  /** The preset in view, or null in between, and whether any of the back shows. */
+  onLook: (view: Preset | null, backVisible: boolean) => void;
+  onReady: () => void;
+  /** The user took hold of the jersey. */
+  onGrab: () => void;
 };
 
-function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
-  const { gl, scene, camera } = useThree();
+function Scene({ composite, handleRef, onLook, onReady, onGrab }: SceneProps) {
+  const { gl, scene, camera, size } = useThree();
   const controls = useRef<OrbitControlsImpl>(null);
   const panels = useMemo(() => buildJersey(), []);
 
@@ -105,8 +135,8 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
   // Width and height are fitted separately, so artwork of another shape would come
   // out stretched. A shirt cut slightly wider looks normal and a stretched number
   // does not, so the garment changes shape instead of the artwork.
-  const aspect = composite.mode === 'wrap' ? composite.front?.aspect : null;
-  const ratio = aspect ? aspect / (panel.w / panel.h) : 1;
+  const shape = composite.mode === 'wrap' ? composite.front?.aspect : null;
+  const ratio = shape ? shape / (panel.w / panel.h) : 1;
   const fit = Math.sqrt(Math.min(MAX_FIT, Math.max(MIN_FIT, ratio)));
   const derived = composite.front !== null && composite.back === null;
 
@@ -124,6 +154,9 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
   useEffect(() => {
     if (glb !== undefined) settle.current = 2;
   }, [glb, composite]);
+  useEffect(() => {
+    if (glb !== undefined) onReady();
+  }, [glb, onReady]);
   useFrame((state) => {
     if (settle.current > 0 && --settle.current === 0) {
       const { dataset } = state.gl.domElement;
@@ -141,19 +174,59 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
     [gfx, panels],
   );
 
+  // Keep the jersey the same apparent size when the window changes shape.
+  const pull = pullBack(size);
+  const pulled = useRef(1);
+  useEffect(() => {
+    camera.position.multiplyScalar(pull / pulled.current);
+    pulled.current = pull;
+  }, [camera, pull]);
+
+  type Move = { view: Preset; from: THREE.Spherical; to: THREE.Spherical; start: number };
+  const move = useRef<Move | null>(null);
+  /** Goes around the jersey, never through it. `done` runs from 0 to 1. */
+  const place = useCallback((m: Move, done: number) => {
+    const eased = 1 - (1 - done) ** 3;
+    const turn = THREE.MathUtils.euclideanModulo(m.to.theta - m.from.theta + Math.PI, Math.PI * 2) - Math.PI;
+    camera.position.setFromSphericalCoords(
+      THREE.MathUtils.lerp(m.from.radius, m.to.radius, eased),
+      THREE.MathUtils.lerp(m.from.phi, m.to.phi, eased),
+      m.from.theta + turn * eased,
+    );
+    camera.lookAt(0, 0, 0);
+    if (done >= 1) move.current = null;
+  }, [camera]);
+  useFrame(() => {
+    const m = move.current;
+    if (m) place(m, Math.min(1, (performance.now() - m.start) / MOVE_MS));
+  });
+
   useEffect(() => {
     const ref = handleRef;
     ref.current = {
       goTo(preset) {
-        camera.position.copy(cameraFor(PRESETS[preset]));
-        camera.lookAt(0, 0, 0);
-        controls.current?.update();
+        const orbit = controls.current;
+        if (orbit) {
+          // An update without damping drops any spin left over from a drag, which
+          // would otherwise push the camera past the preset.
+          orbit.enableDamping = false;
+          orbit.update();
+          orbit.enableDamping = true;
+        }
+        move.current = {
+          view: preset,
+          from: new THREE.Spherical().setFromVector3(camera.position),
+          to: new THREE.Spherical().setFromVector3(cameraFor(PRESETS[preset], pull)),
+          start: performance.now(),
+        };
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) place(move.current, 1);
       },
       async exportPNG() {
+        if (move.current) place(move.current, 1); // never save a half-finished turn
         const size = gl.getSize(new THREE.Vector2());
         const pixelRatio = gl.getPixelRatio();
         const cam = camera as THREE.PerspectiveCamera;
-        const aspect = cam.aspect;
+        const onScreen = cam.aspect;
 
         const angle = azimuthOf(cam.position);
         const labelled = derived && isBackVisible(angle);
@@ -165,13 +238,15 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
           gl.setPixelRatio(1);
           gl.setSize(EXPORT_SIZE, EXPORT_SIZE, false);
           cam.aspect = 1;
+          cam.position.divideScalar(pull); // same framing from a phone as from a desktop
           cam.updateProjectionMatrix();
           gl.render(scene, cam);
           picture = captioned(gl.domElement, labelled);
         } finally {
           gl.setPixelRatio(pixelRatio);
           gl.setSize(size.x, size.y, false);
-          cam.aspect = aspect;
+          cam.aspect = onScreen;
+          cam.position.multiplyScalar(pull);
           cam.updateProjectionMatrix();
           gl.render(scene, cam);
         }
@@ -181,14 +256,18 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
     return () => {
       ref.current = null;
     };
-  }, [camera, derived, gl, handleRef, scene]);
+  }, [camera, derived, gl, handleRef, place, pull, scene]);
 
-  const seenBack = useRef(false);
+  // Read from the camera itself, so the interface cannot claim a view it is not showing.
+  const looked = useRef('');
   useFrame(() => {
-    const back = isBackVisible(azimuthOf(camera.position));
-    if (back !== seenBack.current) {
-      seenBack.current = back;
-      onBackVisible(back);
+    const angle = azimuthOf(camera.position);
+    const level = Math.abs(camera.position.y / camera.position.length() - LEVEL) < 0.02;
+    const view = move.current?.view ?? (level ? viewAt(angle) : null);
+    const back = isBackVisible(angle);
+    if (looked.current !== `${view} ${back}`) {
+      looked.current = `${view} ${back}`;
+      onLook(view, back);
     }
   });
 
@@ -226,26 +305,37 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
         ref={controls}
         enableDamping
         dampingFactor={0.08}
+        // Panning would move the pivot, and the back could show without its label.
+        enablePan={false}
         minDistance={1.6}
-        maxDistance={6}
+        maxDistance={8}
         target={[0, 0, 0]}
+        onStart={() => {
+          move.current = null;
+          onGrab();
+        }}
       />
     </>
   );
 }
 
-export default function Viewer({ composite, handleRef, onBackVisible }: SceneProps) {
+export default function Viewer({ onUnsupported, ...scene }: SceneProps & { onUnsupported: () => void }) {
+  const [supported] = useState(canRender3D);
+  useEffect(() => {
+    if (!supported) onUnsupported();
+  }, [supported, onUnsupported]);
+  if (!supported) return null;
+
   return (
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ position: cameraFor(PRESETS['3/4']).toArray(), fov: 35 }}
+      camera={{ position: cameraFor(PRESETS['3/4']).toArray(), fov: FOV }}
       // Required, or copying the canvas gives a blank image.
       // Neutral keeps hues true. The default film curve shifts brand colours.
       gl={{ preserveDrawingBuffer: true, antialias: true, toneMapping: THREE.NeutralToneMapping }}
-      style={{ background: '#101013' }}
     >
-      <Scene composite={composite} handleRef={handleRef} onBackVisible={onBackVisible} />
+      <Scene {...scene} />
     </Canvas>
   );
 }

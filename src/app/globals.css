@@ -1,19 +1,128 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* The interface is neutral on purpose: the jersey should be the only strong colour. */
+@theme {
+  --color-page: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-subtle: #f3f3f0;
+  --color-line: #e8e8e5; /* decorative borders */
+  --color-edge: #8c8c86; /* borders that mark a control: 3:1 on white */
+  --color-ink: #171717;
+  --color-muted: #666666; /* 5.4:1 on the page colour */
+  --color-warn: #8a6500;
+
+  --text-label: 0.75rem; /* 12 px, the smallest size used */
+  --text-label--line-height: 1rem;
+  --text-body: 0.8125rem; /* 13 px */
+  --text-body--line-height: 1.125rem;
+
+  --animate-appear: appear 180ms ease-out both;
+  --animate-late: appear 180ms ease-out 400ms both; /* skips the flash when loading is quick */
+
+  @keyframes appear {
+    from { opacity: 0; }
+  }
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), sans-serif;
+/* Room for the controls beside the jersey: large screens, and phones held sideways. */
+@custom-variant wide {
+  @media (width >= 64rem), (orientation: landscape) and (height < 32rem) {
+    @slot;
+  }
+}
+
+/* Phones held sideways. */
+@custom-variant short (@media (height < 32rem));
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    overscroll-behavior: none;
+  }
+
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  button:not(:disabled),
+  label:has(input) {
+    cursor: pointer;
+  }
+
+  button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@utility stage {
+  background: radial-gradient(120% 90% at 50% 8%, #ffffff 0%, #f4f4f1 62%, #edede9 100%);
+}
+
+/* Shows through where the artwork is transparent. */
+@utility checker {
+  background: repeating-conic-gradient(#ececea 0% 25%, #ffffff 0% 50%) 50% / 16px 16px;
+}
+
+@utility slider {
+  appearance: none;
+  width: 100%;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+
+  @media (pointer: coarse) {
+    height: 2.75rem;
+  }
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-edge);
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-edge);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -7px;
+    border: 2px solid var(--color-surface);
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  &::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--color-surface);
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
 }

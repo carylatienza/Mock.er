@@ -6,6 +6,18 @@ Entries before 2026-12-26 were reconstructed from commit messages. Their "Checke
 
 ---
 
+## 2026-12-26 · Phase 3: the light interface · `build/phase-3`
+
+**Built / Fixed:** A-07, A-13, A-16, A-20, P-8, and tasks 3.2 to 3.6. Header, sidebar, cut-out preview, optional back, notices, view bar, sample design, and messages for every state, including browsers without 3D.
+
+**Changed from the plan:** the screens were built first and are waiting for review (task 3.1), as agreed. Wording changes are listed in `design-plan.md`.
+
+**Checked:** 22 of 22 unit tests and 14 of 14 browser tests, including axe-core in five states on desktop and phone. Four old bugs were put back one at a time and each was caught.
+
+**Left open:** your review of the screens. A real screen reader and real phones have not been tried.
+
+---
+
 ## 2026-12-26 · Phase 2: output people can trust · `build/phase-2`
 
 **Built / Fixed:** A-01, A-05, A-10, A-11, A-12, A-17, P-3, P-6, and the notices and reset parts of A-20. The back can now be uploaded (decision D5). When it is not, exports that show it carry a caption.

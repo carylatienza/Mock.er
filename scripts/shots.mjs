@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fixture, goTo, launch, openApp, serve, snapshot, upload } from '../tests/browser.mjs';
 
 const VIEWS = ['Front', '3/4', 'Right', 'Back', 'Left'];
-const names = process.argv.slice(2).length ? process.argv.slice(2) : ['tank', 'tee', 'white', 'pattern', 'logo', 'target', 'chart'];
+const names = process.argv.slice(2).length ? process.argv.slice(2) : ['tank', 'tee', 'white', 'pattern', 'tank+back', 'logo', 'busy', 'chart'];
 const out = new URL('../.shots/', import.meta.url);
 await mkdir(out, { recursive: true });
 
@@ -16,7 +16,10 @@ try {
   let rows = '';
   for (const name of names) {
     await openApp(page, server.url);
-    await upload(page, fixture(name));
+    // "tank+back" uploads tank as the front and back as the back.
+    const [front, back] = name.split('+');
+    await upload(page, fixture(front));
+    if (back) await upload(page, fixture(back), 1);
     if (name === 'logo') await page.getByRole('button', { name: /graphic/i }).click();
     rows += `<h2>${name}</h2>`;
     for (const view of VIEWS) {

@@ -6,6 +6,18 @@ Entries before 2026-12-26 were reconstructed from commit messages. Their "Checke
 
 ---
 
+## 2026-12-26 · Phase 2: output people can trust · `build/phase-2`
+
+**Built / Fixed:** A-01, A-05, A-10, A-11, A-12, A-17, P-3, P-6, and the notices and reset parts of A-20. The back can now be uploaded (decision D5). When it is not, exports that show it carry a caption.
+
+**Changed from the plan:** the badge and caption start at 45 degrees, not 70. The back now begins at the side seam, so it comes into view earlier.
+
+**Checked:** 21 of 21 unit tests and 5 of 5 browser tests. The browser tests export every view and read the saved PNGs.
+
+**Left open:** one limit is by design. The derived back carries solid stripes and full bands only, so an all-over pattern stops at the side seam.
+
+---
+
 ## 2026-12-26 · Phase 1: the render · `build/phase-1`
 
 **Built / Fixed:** A-02, A-03, A-04, the rest of A-08, and P-1 to P-4 (P-3 only for shape; the logo's background is Phase 2). Artwork now stays level, round, and in its own panel on the real garment. Also adds a picture test, `npm run shots`.

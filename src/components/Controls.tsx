@@ -3,11 +3,13 @@
 import { useRef, useState } from 'react';
 import { PRESETS, type Preset } from '@/lib/presets';
 import { rgbToCmyk, rgbToHex, type RGB } from '@/lib/color';
-
-export type Nudge = { x: number; y: number; scale: number };
+import { NOTICES, type NoticeId } from '@/lib/notices';
+import type { Nudge } from '@/lib/texture';
 
 type Props = {
   hasImage: boolean;
+  hasBack: boolean;
+  onRemoveBack: () => void;
   mode: 'wrap' | 'graphic';
   setMode: (m: 'wrap' | 'graphic') => void;
   nudge: Nudge;
@@ -17,10 +19,11 @@ type Props = {
   setSideOverride: (c: RGB | null) => void;
   readout: 'rgb' | 'cmyk';
   setReadout: (r: 'rgb' | 'cmyk') => void;
-  warnings: string[];
+  notices: NoticeId[];
+  onDismiss: (id: NoticeId) => void;
   backVisible: boolean;
   busy: boolean;
-  onUpload: (file: File) => void;
+  onUpload: (file: File, side: 'front' | 'back') => void;
   onPreset: (p: Preset) => void;
   onExport: () => void;
 };
@@ -79,7 +82,7 @@ export default function Controls(p: Props) {
       </div>
 
       {/* PRD 7: never show a derived back without disclosure. */}
-      {p.backVisible && p.hasImage && (
+      {p.backVisible && p.hasImage && !p.hasBack && (
         <div className="absolute left-1/2 top-5 max-w-[340px] -translate-x-1/2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-center text-[11px] leading-snug text-amber-200/90 backdrop-blur">
           Back panel is <span className="font-semibold">derived</span> — base colour with stripe
           carry-over, not your uploaded artwork
@@ -97,7 +100,7 @@ export default function Controls(p: Props) {
             e.preventDefault();
             setDragging(false);
             const f = e.dataTransfer.files[0];
-            if (f) p.onUpload(f);
+            if (f) p.onUpload(f, 'front');
           }}
           onClick={() => inputRef.current?.click()}
           className={'cursor-pointer rounded-lg border border-dashed px-3 py-5 text-center text-[11px] transition ' + dropClass}
@@ -112,16 +115,40 @@ export default function Controls(p: Props) {
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) p.onUpload(f);
+            if (f) p.onUpload(f, 'front');
             e.target.value = '';
           }}
         />
 
-        {p.warnings.map((w) => (
-          <p key={w} className="-mt-2 text-[10px] leading-relaxed text-amber-300/70">
-            {w}
+        {p.notices.map((id) => (
+          <p key={id} className="-mt-2 text-[10px] leading-relaxed text-amber-300/70">
+            {NOTICES[id].title} {NOTICES[id].next}{' '}
+            <button onClick={() => p.onDismiss(id)} className="underline">
+              Dismiss
+            </button>
           </p>
         ))}
+
+        {p.hasImage && (
+          <label className="text-[11px] text-white/50">
+            {p.hasBack ? 'Replace back artwork' : 'Add back artwork (optional)'}
+            <input
+              type="file"
+              accept="image/*"
+              className="mt-1 block w-full text-[10px]"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) p.onUpload(f, 'back');
+                e.target.value = '';
+              }}
+            />
+            {p.hasBack && (
+              <button onClick={p.onRemoveBack} className="underline">
+                Remove back
+              </button>
+            )}
+          </label>
+        )}
 
         {p.hasImage && (
           <>

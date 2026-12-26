@@ -1,9 +1,9 @@
+import { PANEL_SIZE, type Artwork } from './artwork.ts';
 import { fitRect, rgbToHex, type RGB } from './color.ts';
-import type { Mask } from './segment.ts';
-import { canWarp, warpToPanel } from './warp.ts';
+import { deriveBack } from './deriveBack.ts';
 
-export const TEX_SIZE = 2048;
-const P = TEX_SIZE / 2;
+const P = PANEL_SIZE;
+export const TEX_SIZE = P * 2;
 
 // UV contract: v runs bottom-up, canvas y runs top-down, hence the v0.5-1.0 islands
 // living in the TOP half of the canvas.
@@ -14,69 +14,96 @@ export const REGION: Record<'front' | 'back' | 'sideL' | 'sideR', { x: number; y
   sideR: { x: P, y: P, w: P, h: P },
 };
 
+export type Nudge = { x: number; y: number; scale: number };
+
 export type CompositeOpts = {
-  image: ImageData | null;
-  mask: Mask | null;
+  front: Artwork | null;
+  back: Artwork | null; // null means the back is derived from the front
   mode: 'wrap' | 'graphic';
-  nudge: { x: number; y: number; scale: number };  // graphic mode only; x/y in -1..1, scale ~0.2..2
+  nudge: Nudge; // graphic mode only; x/y in -1..1, scale ~0.2..2
   baseColor: RGB;
   sideOverride: RGB | null;
 };
 
-const EDGE = 0.12;  // fraction of panel width carried front -> back
+/** The front panel's real size on the garment, in world units. */
+export type PanelSize = { w: number; h: number };
 
-/** `panel` is the front panel's real size on the garment, so a logo keeps its shape. */
-export function drawComposite(canvas: HTMLCanvasElement, opts: CompositeOpts, panel: { w: number; h: number }): void {
-  canvas.width = canvas.height = TEX_SIZE;
+/** Paints the whole texture. The slow work is already done in artwork.ts. */
+export function drawComposite(canvas: HTMLCanvasElement, opts: CompositeOpts, panel: PanelSize): void {
+  if (canvas.width !== TEX_SIZE) canvas.width = canvas.height = TEX_SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const side = opts.sideOverride ?? opts.baseColor;
+  const { front, back, baseColor, sideOverride } = opts;
+  const { front: F, back: B, sideL, sideR } = REGION;
 
-  ctx.fillStyle = rgbToHex(...side);
-  for (const r of [REGION.back, REGION.sideL, REGION.sideR]) ctx.fillRect(r.x, r.y, r.w, r.h);
-  ctx.fillStyle = rgbToHex(...opts.baseColor);
-  ctx.fillRect(REGION.front.x, REGION.front.y, REGION.front.w, REGION.front.h);
+  ctx.fillStyle = rgbToHex(...(sideOverride ?? baseColor));
+  for (const r of [sideL, sideR]) ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = rgbToHex(...baseColor);
+  for (const r of [F, B]) ctx.fillRect(r.x, r.y, r.w, r.h);
 
-  const F = REGION.front;
-  if (opts.image) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(F.x, F.y, F.w, F.h);
-    ctx.clip();
-    if (opts.mode === 'wrap' && canWarp(opts.mask) && opts.mask) {
-      ctx.drawImage(toCanvas(warpToPanel(opts.image, opts.mask, F.w, F.h)), F.x, F.y);
-    } else {
-      const n = opts.nudge;
-      // Fit in garment units, then convert: the island is square but the panel is not.
-      const f = fitRect(opts.image.width, opts.image.height, panel.w, panel.h);
-      const w = (f.w / panel.w) * F.w * n.scale, h = (f.h / panel.h) * F.h * n.scale;
-      ctx.drawImage(toCanvas(opts.image),
-        F.x + (F.w - w) / 2 + (n.x * F.w) / 2,
-        F.y + (F.h - h) / 2 + (n.y * F.h) / 2, w, h);
-    }
-    ctx.restore();
+  const wrapped = opts.mode === 'wrap' ? front?.warped ?? null : null;
+  if (front) {
+    if (wrapped) ctx.drawImage(asCanvas(wrapped), F.x, F.y);
+    else drawGraphic(ctx, front, F, panel, opts.nudge);
   }
+  if (back) {
+    if (back.warped) ctx.drawImage(asCanvas(back.warped), B.x, B.y);
+    else drawGraphic(ctx, back, B, panel, { x: 0, y: 0, scale: 1 });
+  } else {
+    ctx.putImageData(deriveBack(wrapped, baseColor, front ? sideOverride : null, P), B.x, B.y);
+  }
+}
 
-  // Derived back: stripe carry-over, not a reconstruction. Whatever runs off the
-  // front's side seams continues around the body; the middle stays base colour.
-  const s = Math.round(F.w * EDGE);
-  const front = document.createElement('canvas');
-  front.width = F.w; front.height = F.h;
-  front.getContext('2d')?.drawImage(canvas, F.x, F.y, F.w, F.h, 0, 0, F.w, F.h);
-  const B = REGION.back;
-  // The back is seen from behind, so it is the front mirrored: each side seam then
-  // has the same pixels on both sides of it.
+/** Places a logo on the chest: centred, a little above the middle, and never stretched. */
+function drawGraphic(ctx: CanvasRenderingContext2D, art: Artwork, r: { x: number; y: number; w: number; h: number }, panel: PanelSize, n: Nudge) {
+  const cut = cutout(art);
+  const box = { w: panel.w * 0.7, h: panel.h * 0.5 };
+  // Fit in garment units, then convert: the island is square but the panel is not.
+  const f = fitRect(cut.width, cut.height, box.w, box.h);
+  const w = (f.w / panel.w) * r.w * n.scale, h = (f.h / panel.h) * r.h * n.scale;
   ctx.save();
-  ctx.translate(B.x + B.w, B.y); ctx.scale(-1, 1);
-  ctx.drawImage(front, 0, 0, s, F.h, 0, 0, s, F.h);
-  ctx.drawImage(front, F.w - s, 0, s, F.h, F.w - s, 0, s, F.h);
+  ctx.beginPath();
+  ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.clip();
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(cut, r.x + r.w / 2 - w / 2 + (n.x * r.w) / 2, r.y + r.h * 0.42 - h / 2 + (n.y * r.h) / 2, w, h);
   ctx.restore();
 }
 
-function toCanvas(img: ImageData): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = img.width; c.height = img.height;
-  c.getContext('2d')?.putImageData(img, 0, 0);
+const canvases = new WeakMap<ImageData, HTMLCanvasElement>();
+function asCanvas(img: ImageData): HTMLCanvasElement {
+  let c = canvases.get(img);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    c.getContext('2d')?.putImageData(img, 0, 0);
+    canvases.set(img, c);
+  }
+  return c;
+}
+
+const cutouts = new WeakMap<Artwork, HTMLCanvasElement>();
+/** The artwork without its background, cropped to what is left. The original if that failed. */
+export function cutout(art: Artwork): HTMLCanvasElement {
+  let c = cutouts.get(art);
+  if (c) return c;
+  const { image, mask, notices } = art;
+  const { alpha, bbox } = mask.pieces;
+  if (notices.includes('background') || bbox.maxX < 0) {
+    c = asCanvas(image);
+  } else {
+    c = document.createElement('canvas');
+    c.width = bbox.maxX - bbox.minX + 1;
+    c.height = bbox.maxY - bbox.minY + 1;
+    const cut = new ImageData(c.width, c.height);
+    for (let y = 0, o = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, o += 4) {
+      const i = (y + bbox.minY) * image.width + x + bbox.minX;
+      cut.data.set(image.data.subarray(i * 4, i * 4 + 3), o);
+      cut.data[o + 3] = alpha[i];
+    }
+    c.getContext('2d')?.putImageData(cut, 0, 0);
+  }
+  cutouts.set(art, c);
   return c;
 }
 

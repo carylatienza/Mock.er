@@ -40,7 +40,7 @@ const designs = {
   tee: cut(tee, NAVY, kit(GOLD, CREAM) + `<path d="M${R} 0h300v700h-300zM0 0h${L}v700H0z" fill="${RED}"/>`, `<rect width="${W}" height="${H}" fill="#fff"/>`),
   white: cut(tank, CREAM, kit(NAVY, NAVY)) + `<path d="${tank}" fill="none" stroke="#9a9a9a" stroke-width="5"/>`,
   pattern: cut(tank, RED, chevrons + text('24', T + 800, 330, '#fff')),
-  busy: cut(tank, NAVY, kit(GOLD, CREAM), busy),
+  busy: cut(tank, NAVY, kit(GOLD, CREAM), `<rect width="${W}" height="${H}" fill="#8a7f6a"/>${busy}`),
   back: cut(back, NAVY, `<rect x="${L}" width="46" height="${H}" fill="${GOLD}"/><rect x="${R - 46}" width="46" height="${H}" fill="${GOLD}"/>${text('MILLER', T + 300, 92, CREAM)}${text('24', T + 720, 430, CREAM)}`),
   // Measuring targets: a level line and a true circle on the centre of the chest, and flat colours.
   target: cut(tank, '#777777', `<rect y="${T + 330}" width="${W}" height="16" fill="#00ffff"/><circle cx="600" cy="${T + 560}" r="120" fill="#ff00ff"/>`),

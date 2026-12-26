@@ -49,3 +49,25 @@ Problems hit while building v1, in plain language. Newest last. Task numbers ref
 **What happened:** the weave used the artwork's coordinates, which are heavily stretched over the shoulders.
 
 **Fix:** the weave has its own evenly scaled coordinates (`weaveUV` in `src/lib/panels.ts`).
+
+## 7. The badge angle had to change
+
+**What happened:** the plan said to label the back from 70°. With the wider back panel, 16% of what you see at 70° can already be back.
+
+**Fix:** the label starts at 45°, where the back is under 6% of the picture from any height. A test measures this on the real garment.
+
+**Watch for:** the 3/4 view (35°) still shows a sliver of back, about 2%, beside the side seam. It only ever continues the side stripe, so it is not labelled.
+
+## 8. A test design was wrong, not the app
+
+**What happened:** the "busy background" test passed as a clean cut-out. The test image had see-through gaps, so the app trusted its transparency, which is correct.
+
+**Fix:** the test image now has a solid background, like a real photo.
+
+**Watch for:** a transparent PNG is always trusted. If someone exports a jersey with a busy background *and* some transparency, there is no warning.
+
+## 9. Slanted patterns looked like chest bands
+
+**What happened:** chevrons that flatten out near the shoulder were copied to the back as bands.
+
+**Fix:** a band must fill at least one full row, edge to edge, before it is carried over.

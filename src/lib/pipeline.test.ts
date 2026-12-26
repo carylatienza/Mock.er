@@ -58,6 +58,8 @@ function jersey() {
   const mask: Mask = {
     width: W, height: H, alpha,
     bbox: { minX: MIN_X, minY: SHOULDER, maxX: MAX_X, maxY: HEM },
+    border: 0,
+    pieces: { alpha, bbox: { minX: MIN_X, minY: SHOULDER, maxX: MAX_X, maxY: HEM } },
     coverage: alpha.reduce<number>((a, v) => a + (v ? 1 : 0), 0) / (W * H),
   };
   return { img, mask };

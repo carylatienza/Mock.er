@@ -2,9 +2,15 @@ export type Mask = {
   width: number;
   height: number;
   alpha: Uint8Array;   // 0..255, length width*height, 255 = garment
-  bbox: { minX: number; minY: number; maxX: number; maxY: number };
+  bbox: Box;
   coverage: number;    // fraction of the frame that is garment, 0..1
+  border: number;      // fraction of the frame's edge that is garment. High means the background was never found
+  // Everything in front of the background, for a logo made of separate letters.
+  // `alpha` keeps only the largest piece, which is right for a jersey.
+  pieces: { alpha: Uint8Array; bbox: Box };
 };
+
+export type Box = { minX: number; minY: number; maxX: number; maxY: number };
 
 // ponytail: border flood-fill is not segmentation. It works on the flat-backdrop
 // product shot it was written for and fails on busy, textured or gradient
@@ -29,6 +35,9 @@ export function segment(pixels: Uint8ClampedArray, width: number, height: number
     floodBackground(pixels, width, height, solid);
   }
   despeckle(solid, width, height);
+  const soft = (i: number) => (hasAlpha ? pixels[i * 4 + 3] : 255);
+  // A source with transparency already says what is artwork, so take it as it is.
+  const pieces = measure(hasAlpha ? null : solid, soft, width, height);
   // Must run before keepLargest: the flood can tunnel through light-coloured
   // artwork that touches the silhouette (a white chest band on a white backdrop,
   // and then straight down the white piping beside a side stripe). That severs
@@ -36,13 +45,25 @@ export function segment(pixels: Uint8ClampedArray, width: number, height: number
   if (!hasAlpha) fillColumnSpans(solid, width, height);
   keepLargest(solid, width, height);
 
-  const alpha = new Uint8Array(n);
+  const { alpha, bbox, count } = measure(solid, soft, width, height);
+  let edge = 0;
+  for (let x = 0; x < width; x++) edge += solid[x] + solid[(height - 1) * width + x];
+  for (let y = 1; y < height - 1; y++) edge += solid[y * width] + solid[y * width + width - 1];
+  // A transparent source may be cropped tight to the garment, which is not a failure.
+  const border = hasAlpha ? 0 : edge / Math.max(1, 2 * (width + height) - 4);
+  return { width, height, alpha, bbox, coverage: count / n, border, pieces: { alpha: pieces.alpha, bbox: pieces.bbox } };
+}
+
+/** Turns a yes/no map into soft alpha, its bounds, and its size. No map means all of it. */
+function measure(solid: Uint8Array | null, soft: (i: number) => number, width: number, height: number) {
+  const alpha = new Uint8Array(width * height);
   let count = 0, minX = width, minY = height, maxX = -1, maxY = -1;
   for (let y = 0, i = 0; y < height; y++) {
     for (let x = 0; x < width; x++, i++) {
-      if (!solid[i]) continue;
+      if (solid && !solid[i]) continue;
       // keep the source's soft edge when it had one; synthesise a hard one otherwise
-      alpha[i] = hasAlpha ? pixels[i * 4 + 3] : 255;
+      alpha[i] = soft(i);
+      if (alpha[i] < 8) continue;
       count++;
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
@@ -51,7 +72,7 @@ export function segment(pixels: Uint8ClampedArray, width: number, height: number
     }
   }
   if (maxX < 0) { minX = 0; minY = 0; maxX = -1; maxY = -1; }
-  return { width, height, alpha, bbox: { minX, minY, maxX, maxY }, coverage: count / n };
+  return { alpha, bbox: { minX, minY, maxX, maxY }, count };
 }
 
 /** Marks solid[i]=1 for everything the flood from the frame border could not reach. */

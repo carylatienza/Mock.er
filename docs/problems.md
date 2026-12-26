@@ -9,3 +9,43 @@ Problems hit while building v1, in plain language. Newest last. Task numbers ref
 **Fix:** both versions are in git history. The current file is the first version plus the second one's best ideas: an early picture test, a security check in CI, and a third-party notices file.
 
 **Watch for:** only one session should edit this folder at a time. Commit documents early so a lost version can be recovered.
+
+## 2. The height rule folded the garment at deep armholes
+
+**What happened:** the first version of the shared height rule turned the surface back on itself wherever an armhole reached below the yoke.
+
+**Why:** it applied the "rows are level" rule before checking whether that column had even started.
+
+**Fix:** columns that start low are handled first (`src/lib/drape.ts`). A test now walks every depth from 0 to 45%.
+
+**Watch for:** do not swap the straight blend for a smooth curve. Both curves tried at this yoke height folded.
+
+## 3. Sleeveless designs smeared over the shoulders
+
+**What happened:** a basketball design has no artwork above its armholes, but the T-shirt model has fabric there. The edge pixels were stretched up to fill it, so trim became a wide smear.
+
+**Fix:** the outer part of the design is pulled in at armhole height, so its armhole edge meets the model's armhole seam (`fitBody` in `src/lib/warp.ts`). The middle of the chest is never touched.
+
+**Watch for:** straight vertical stripes near the armhole lean slightly outward above the armpit.
+
+## 4. The back panel was too narrow for a real back design
+
+**What happened:** the original layout gave the back only the middle 80° of the body. An uploaded back would have been squeezed to about half its width.
+
+**Fix:** front and back now each run from side seam to side seam, on both the model and the fallback mesh. The four texture areas are unchanged. The two side areas now belong to the sleeves, and side panels are painted at the edges of the back.
+
+**Watch for:** older documents that describe a 140° to 220° back.
+
+## 5. Artwork wobbled where the chest turns into the side
+
+**What happened:** numbers near the side looked pulled, because the switch from "flat" to "wrapped" assumed one body width at every height.
+
+**Fix:** the width is now measured at each height (`flankTurn` in `src/lib/panels.ts`).
+
+**Watch for:** some stretch at the sides is unavoidable. A flat front view has no information about the side of the body.
+
+## 6. The fabric broke into scales on the shoulders
+
+**What happened:** the weave used the artwork's coordinates, which are heavily stretched over the shoulders.
+
+**Fix:** the weave has its own evenly scaled coordinates (`weaveUV` in `src/lib/panels.ts`).

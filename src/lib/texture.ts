@@ -1,7 +1,6 @@
-import type { Mask } from './segment';
-import type { RGB } from './color';
-import { fitRect, rgbToHex } from './color';
-import { canWarp, warpToPanel } from './warp';
+import { fitRect, rgbToHex, type RGB } from './color.ts';
+import type { Mask } from './segment.ts';
+import { canWarp, warpToPanel } from './warp.ts';
 
 export const TEX_SIZE = 2048;
 const P = TEX_SIZE / 2;
@@ -26,7 +25,8 @@ export type CompositeOpts = {
 
 const EDGE = 0.12;  // fraction of panel width carried front -> back
 
-export function drawComposite(canvas: HTMLCanvasElement, opts: CompositeOpts): void {
+/** `panel` is the front panel's real size on the garment, so a logo keeps its shape. */
+export function drawComposite(canvas: HTMLCanvasElement, opts: CompositeOpts, panel: { w: number; h: number }): void {
   canvas.width = canvas.height = TEX_SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -47,8 +47,9 @@ export function drawComposite(canvas: HTMLCanvasElement, opts: CompositeOpts): v
       ctx.drawImage(toCanvas(warpToPanel(opts.image, opts.mask, F.w, F.h)), F.x, F.y);
     } else {
       const n = opts.nudge;
-      const f = fitRect(opts.image.width, opts.image.height, F.w, F.h);
-      const w = f.w * n.scale, h = f.h * n.scale;
+      // Fit in garment units, then convert: the island is square but the panel is not.
+      const f = fitRect(opts.image.width, opts.image.height, panel.w, panel.h);
+      const w = (f.w / panel.w) * F.w * n.scale, h = (f.h / panel.h) * F.h * n.scale;
       ctx.drawImage(toCanvas(opts.image),
         F.x + (F.w - w) / 2 + (n.x * F.w) / 2,
         F.y + (F.h - h) / 2 + (n.y * F.h) / 2, w, h);
@@ -63,13 +64,12 @@ export function drawComposite(canvas: HTMLCanvasElement, opts: CompositeOpts): v
   front.width = F.w; front.height = F.h;
   front.getContext('2d')?.drawImage(canvas, F.x, F.y, F.w, F.h, 0, 0, F.w, F.h);
   const B = REGION.back;
-  ctx.save();
-  ctx.translate(B.x, B.y); ctx.scale(-1, 1);
-  ctx.drawImage(front, 0, 0, s, F.h, -s, 0, s, F.h);
-  ctx.restore();
+  // The back is seen from behind, so it is the front mirrored: each side seam then
+  // has the same pixels on both sides of it.
   ctx.save();
   ctx.translate(B.x + B.w, B.y); ctx.scale(-1, 1);
-  ctx.drawImage(front, F.w - s, 0, s, F.h, 0, 0, s, F.h);
+  ctx.drawImage(front, 0, 0, s, F.h, 0, 0, s, F.h);
+  ctx.drawImage(front, F.w - s, 0, s, F.h, F.w - s, 0, s, F.h);
   ctx.restore();
 }
 

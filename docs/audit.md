@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-26 · **Code audited:** `dev` at `0125fd6`
 
+> **All 20 findings are fixed** on `build/phase-5`, with one part still open: the garment model's licence (A-08). This page is kept as the record of what was wrong. See [build-log.md](./build-log.md) for the fixes.
+
 **Verdict: not ready for v1 exit.** The whole loop works (upload, orbit, export), but the render does not yet pass the "client-ready" test in [PRD.md](./PRD.md) §13, and exported back views break the product's own disclosure rule.
 
 The biggest single improvement is already in the repo: the 3D model on `main` looks far better than the generated mesh on `dev` (see A-08).

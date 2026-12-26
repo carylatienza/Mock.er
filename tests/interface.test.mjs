@@ -12,7 +12,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
 
 let server, browser, close;
 before(async () => {
-  server = await serve(4124);
+  server = await serve();
   ({ browser, close } = await launch());
 });
 after(async () => {
@@ -73,8 +73,17 @@ test('the whole flow works by keyboard', async () => {
       assert.fail(`Tab never reached ${name}`);
     };
     await tabTo(/upload your design/i);
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
-    await chooser.setFiles(fixture('tank'));
+    if (process.env.BROWSER === 'firefox') {
+      // Playwright's Firefox never reports a file picker, even for a plain file input.
+      // Check that the key press reaches the input with permission to open one.
+      await page.evaluate(() => document.querySelector('input[type=file]').addEventListener('click', () => { window.allowed = navigator.userActivation.isActive; }));
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(() => window.allowed), true);
+      await page.locator('input[type=file]').first().setInputFiles(fixture('tank'));
+    } else {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+      await chooser.setFiles(fixture('tank'));
+    }
     await page.getByRole('button', { name: 'Back', exact: true }).waitFor();
     assert.match(await focused(), /replace design/i, 'focus was lost when the artwork arrived');
 
@@ -200,7 +209,9 @@ async function longestFreeze(page, run) {
   return page.evaluate(() => Math.max(...window.tasks));
 }
 
-test('uploading does not freeze the page', async () => {
+// Only Chromium can report freezes.
+const measures = (process.env.BROWSER ?? 'chromium') === 'chromium';
+test('uploading does not freeze the page', { skip: !measures }, async () => {
   let withWorker, without;
   await withPage(DESKTOP, async (page) => {
     withWorker = await longestFreeze(page, () => upload(page, fixture('tank')));
@@ -232,6 +243,7 @@ test('nothing is drawn while nothing changes', async () => {
   await withPage(DESKTOP, async (page) => {
     await upload(page, fixture('tank'));
     await goTo(page, 'Back');
+    await page.waitForTimeout(1500); // a slow machine may still be finishing the turn
     const draws = await page.evaluate(async () => {
       let n = 0;
       for (const name of ['drawArrays', 'drawElements']) {

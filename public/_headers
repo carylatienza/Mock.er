@@ -1,0 +1,14 @@
+# Security headers, in the format Cloudflare Pages and Netlify read. vercel.json holds the
+# same ones for Vercel, and a test checks that they match. `npm start` applies this file too.
+#
+# connect-src 'self' is the privacy promise, enforced by the browser: the page cannot send
+# artwork to another site, even if a package it uses tried to.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

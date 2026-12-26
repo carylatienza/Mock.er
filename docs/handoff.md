@@ -1,82 +1,76 @@
 # Mock.er handoff
 
-**Last updated:** 2026-12-26 · **Describes:** `dev` at `0125fd6`
+**Last updated:** 2026-12-26 · **Describes:** `build/phase-5`
 
 Read this first. It covers where the project stands and what to do next.
 
 ## In one minute
 
-Mock.er turns flat jersey artwork into a 3D jersey you can rotate and export as a PNG. It runs entirely in the browser, with no backend.
+Mock.er turns flat jersey artwork into a 3D jersey you can rotate and export as a PNG. It runs entirely in the browser.
 
-**The full flow works. The render is not good enough yet**, and that is the one thing the product depends on. The first look failed the team's own eye test in August, and the December audit found why it still falls short.
+**The build is finished, and nothing is merged or released.** Phases 0 to 5 of the [build plan](./build-plan.md) are in six pull requests. What is left needs people: a review, designers' opinions, and a licence answer.
 
-The most promising next step: `main` has a 3D model that looks much better than the mesh `dev` generates, and it already works with `dev`'s loader.
+**The biggest open question is still whether designers find the render good enough to send to a client.** It has only been tried with made-up artwork.
 
 ## Do this next
 
-1. **Save the light-themed editor.** It exists only as uncommitted files on one computer.
-2. **Fix the project basics:** the `test` script, the Next.js security update, and CI.
-3. **Bring `main`'s model into `dev`** and fix the three render bugs (A-02, A-03, A-04).
-4. **Show real designs to a real designer.** Decide whether to continue from their answer.
-
-Details are in the [build plan](./build-plan.md).
-
-## Run it
-
-```bash
-npm install
-npm run dev        # http://localhost:3000
-```
-
-| Check | Command | Today |
+| | Who | How |
 |---|---|---|
-| Build | `npm run build` | Passes |
-| Lint | `npm run lint` | Passes |
-| Tests | `node --test "src/lib/**/*.test.ts"` | 4 of 4 pass |
-| Typecheck | `npx next typegen && npx tsc --noEmit` | Passes |
+| 1. Review the interface | Project owner | `npm run build && npm run shots:ui`, or just use the app |
+| 2. Merge the six pull requests, in order | Repository admin | See below |
+| 3. Send the garment licence message | Project owner | Ready to paste in [garment-licence.md](./garment-licence.md) |
+| 4. Show it to 3 to 5 designers with real artwork | Project owner | Questions and score sheet in [designer-test.md](./designer-test.md) |
+| 5. Try it on real phones and a Mac | Anyone | [device-checklist.md](./device-checklist.md), about 15 minutes each |
+| 6. Pick a host and release | Project owner | Task 5.2 and 5.6 in the [build plan](./build-plan.md) |
 
-Do not rely on `npm test`; it fails on Node 24 (A-09).
+Do not release publicly before 3 and 4 have good answers.
 
-To try a real model, save one as `public/jersey.glb` and reload. From a clone that has `main`:
+## Pull requests
 
-```bash
-git show origin/main:public/models/jersey.glb > public/jersey.glb
-```
+Each one builds on the one before, so merge them in this order.
 
-In PowerShell 5.1, `>` corrupts binary files, so use Git Bash. Confirm the model's licence before committing it.
+| PR | Branch | What it does |
+|---|---|---|
+| #1 | `build/phase-0` | Joins `dev` and `main`, security updates, CI |
+| #2 | `build/phase-1` | A render without distortion, on a real garment shape |
+| #3 | `build/phase-2` | Labelled exports, clear errors, optional back |
+| #4 | `build/phase-3` | The light interface |
+| #5 | `build/phase-4` | No freezing, smooth colours, more tests |
+| #6 | `build/phase-5` | Static build, security headers, icons, documents |
 
-## Branches
+Merge with **"Create a merge commit"**, not "Squash". After each merge, GitHub points the next pull request at `main` if the merged branch is deleted. Otherwise change its base to `main` by hand.
 
-| Branch | State |
-|---|---|
-| `dev` | The one to build on. Same commit as `v1-jersey-wrap` |
-| `v1-jersey-wrap` | Where `dev`'s work was done |
-| `main` | Older, separate version. Useful for its model file |
-| `yasmnngls/project-docs` | These documents |
+Afterwards, protect `main` so that CI must pass, and delete `dev`, `v1-jersey-wrap`, and the `build/` branches. Keep `archive/light-editor`: it is the only copy of the first light interface.
 
 ## Where things are
 
 | Path | Job |
 |---|---|
-| `src/app/page.tsx` | All state, and the upload flow |
+| `src/components/editor/` | The interface. `Editor.tsx` is the layout |
+| `src/lib/useEditor.ts` | All state, and the upload flow |
 | `src/components/Viewer.tsx` | 3D scene, camera, lighting, export |
-| `src/components/Controls.tsx` | All interface controls |
-| `src/lib/segment.ts` | Finds the garment in the image |
-| `src/lib/warp.ts` | Fits the artwork to the front panel |
-| `src/lib/texture.ts` | Draws all four panels into one texture |
-| `src/lib/jersey.ts` | Generates the fallback mesh |
-| `src/lib/loadMesh.ts` | Loads a real model |
-| `src/lib/color.ts`, `presets.ts` | Colour helpers, camera angles |
+| `src/lib/prepareArtwork.ts`, `artwork.worker.ts` | Runs image work in the background |
+| `src/lib/artwork.ts` | The steps for one image, in order |
+| `src/lib/segment.ts` | Cuts the garment out of the image |
+| `src/lib/warp.ts`, `drape.ts` | Fits the artwork to the front panel |
+| `src/lib/deriveBack.ts` | Guesses the back |
+| `src/lib/panels.ts`, `loadMesh.ts` | Divides the garment model into panels |
+| `src/lib/jersey.ts` | Generates the fallback garment |
+| `src/lib/texture.ts` | Draws all panels into one texture |
+| `src/lib/notices.ts` | Every warning, and when it shows |
+| `tests/` | Browser tests, helpers, and made-up designs |
 
 ## Things that will trip you up
 
-- **The UV contract is shared by three files.** Changing it in one breaks the others silently. See [data-model.md](./data-model.md).
-- **Passing tests do not mean a good render.** The warp test passes while the chest band is visibly bent. Always look in a browser.
-- **`preserveDrawingBuffer` must stay on**, or exports come out blank.
-- **Do not use drei's `<Environment preset>`.** It downloads files from a CDN at runtime.
+- **Passing tests do not mean a good render.** Run `npm run shots` and look.
+- **The panel layout is shared.** `panels.ts`, `jersey.ts`, `warp.ts`, and `texture.ts` rely on it. See [data-model.md](./data-model.md).
+- **The seam measurements belong to one model.** A new `jersey.glb` needs its own numbers in `panels.ts`.
+- **Keep the jersey texture `NoColorSpace`.** sRGB looks the same and is six times slower.
+- **Never load anything from another site.** The security headers block it, including drei's `<Environment preset>`.
 - **Next.js 16 differs from most tutorials.** Read the guides in `node_modules/next/dist/docs/`, as `AGENTS.md` says.
 - **`next dev` rewrites part of `AGENTS.md`.** Put your own rules outside the marked block.
-- **SPEC.md is slightly out of date** about the mesh (A-19). The PRD is current.
+
+More, with causes and fixes, in [problems.md](./problems.md).
 
 ## Do not change without asking
 
@@ -84,7 +78,7 @@ These are settled, with reasons in [SPEC.md](./SPEC.md):
 
 - No generative AI in the render
 - No backend, accounts, or database
-- The derived back is always labelled
+- A guessed back is always labelled, on screen and in the export
 - No Pantone colours
 - One garment for v1
 
@@ -92,10 +86,10 @@ These are settled, with reasons in [SPEC.md](./SPEC.md):
 
 | Question | Recommendation |
 |---|---|
-| Is `dev` the base? | Yes |
-| Is a T-shirt shape acceptable for v1? | Yes, for the designer test |
-| Should exports carry a derived-back caption? | Yes |
-| Light or dark interface? | Light |
+| Is a T-shirt shape acceptable for v1? | Let the designer test decide |
+| Which host? | Cloudflare Pages. Vercel's free plan does not allow commercial use |
+| May others reuse this code? The repository is public with no licence | Decide before release |
+| Add a white-background export? | Later, if designers ask |
 
 ## Documents
 
@@ -103,15 +97,19 @@ These are settled, with reasons in [SPEC.md](./SPEC.md):
 |---|---|
 | [PRD.md](./PRD.md) | What are we building, and why? |
 | [SPEC.md](./SPEC.md) | Why was it decided this way? |
-| [audit.md](./audit.md) | What is wrong today? |
-| [build-plan.md](./build-plan.md) | What happens next, in what order? |
+| [build-plan.md](./build-plan.md) | What is the full plan? |
 | [build-log.md](./build-log.md) | What has already happened? |
+| [problems.md](./problems.md) | What went wrong, and how was it fixed? |
 | [design-plan.md](./design-plan.md) | What should it look like? |
 | [data-model.md](./data-model.md) | What data exists, and what are the rules? |
 | [site-map.md](./site-map.md) | What screens and states are there? |
+| [designer-test.md](./designer-test.md) | How do we find out if it is good enough? |
+| [device-checklist.md](./device-checklist.md) | What must be checked by hand? |
+| [garment-licence.md](./garment-licence.md) | How do we clear the model? |
+| [audit.md](./audit.md) | What was wrong before Phase 0? |
 | [AI-Architecture.md](./AI-Architecture.md) | Where is AI allowed? |
 | [glossary.md](./glossary.md) | What do our words mean? |
 
 ## Before you hand off again
 
-Add an entry to the build log, then update the date, commit, "Do this next", and "Waiting on a decision" here.
+Add an entry to the build log, then update the date, branch, "Do this next", and "Waiting on a decision" here.

@@ -123,3 +123,19 @@ Problems hit while building v1, in plain language. Newest last. Task numbers ref
 ## 17. CI spent 8 minutes downloading a browser
 
 **Fix:** the tests use the Chrome already installed on GitHub's machines.
+
+## 18. The second build on the same computer failed
+
+**What happened:** builds now go to `out/`. The next build tried to check a leftover file in there and stopped. CI starts clean each time, so it would never have shown this.
+
+**Fix:** type checks skip `out/`.
+
+## 19. Firefox seemed to ignore the upload button
+
+**What happened:** the keyboard test failed in Firefox because no file picker opened.
+
+**Why:** the test tool never reports file pickers in Firefox, not even for a plain file input. The app does the right thing: the key press reaches the input with permission to open one.
+
+**Fix:** the Firefox test checks for that permission instead.
+
+**Watch for:** this is worth one real key press in Firefox. It is on the [device checklist](./device-checklist.md).

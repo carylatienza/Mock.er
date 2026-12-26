@@ -6,6 +6,28 @@ Entries before 2026-12-26 were reconstructed from commit messages. Their "Checke
 
 ---
 
+## 2026-12-26 · Phase 1: the render · `build/phase-1`
+
+**Built / Fixed:** A-02, A-03, A-04, the rest of A-08, and P-1 to P-4 (P-3 only for shape; the logo's background is Phase 2). Artwork now stays level, round, and in its own panel on the real garment. Also adds a picture test, `npm run shots`.
+
+**Checked:** 12 of 12 tests. Eight are new and trace artwork onto the real mesh; six old bugs were put back one at a time and each was caught. Colours were measured on an Intel GPU: white 244 renders at 237 (was 208), and all hues stay within 2 degrees.
+
+**Largest colour error:** green 15, 122, 61 renders as 10, 127, 63, and white 255 as 242. Judge flat areas only; folds always shade the fabric.
+
+**Left open:** the go/no-go has not been run. It needs real designs and real designers, see [designer-test.md](./designer-test.md). The garment's licence is also open, see [garment-licence.md](./garment-licence.md).
+
+---
+
+## 2026-12-26 · Phase 0: one codebase · `build/phase-0`
+
+**Built / Fixed:** A-06, A-09, A-15, A-19, and most of A-08 and A-18. `dev` and `main` are one codebase again, `npm audit` reports 0, and CI runs every check. The light editor is saved on `archive/light-editor`.
+
+**Checked:** a fresh clone passes `npm ci` and `npm run check`.
+
+**Left open:** protecting `main` and deleting the old branches need the repository owner.
+
+---
+
 ## 2026-12-26 · Audit and project documents
 
 **Branch:** `yasmnngls/project-docs`, from `dev` at `0125fd6`. No app code changed.

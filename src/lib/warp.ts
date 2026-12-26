@@ -146,8 +146,9 @@ export function warpToPanel(src: ImageData, mask: Mask, destW: number, destH: nu
   const b = fitBody(mask);
   const cols = columnEdges(mask), rows = rowEdges(mask);
   const { width, height } = src;
-  // Edge pixels are half background, so sample just inside them.
-  const inset = Math.max(1, Math.round(Math.min(width, height) * 0.002));
+  // Edge pixels are half background, and flat templates often have an outline
+  // stroke there. Sample just inside both.
+  const inset = Math.max(1, Math.round(Math.min(width, height) * 0.005));
 
   for (let dx = 0; dx < destW; dx++) {
     const p = ((dx + 0.5) / destW) * 2 - 1; // -1 to 1 across the torso

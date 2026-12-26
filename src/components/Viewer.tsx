@@ -195,23 +195,34 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
 
   return (
     <>
-      {/* Three-point studio rig. No HDRI: drei's <Environment preset> fetches
+      {/* Tuned with the `chart` fixture so colours on the flat of the chest and back
+          stay close to the artwork: white 244 renders at about 236, and hues stay
+          within 2 degrees. Measure again after changing any light.
+          No HDRI: drei's <Environment preset> fetches
           from a CDN at runtime, which breaks the client-only guarantee. */}
-      <ambientLight intensity={0.55} />
+      <ambientLight intensity={0.3} />
+      <hemisphereLight args={['#ffffff', '#b8b8b8', 0.75]} />
       {/* normalBias stops the garment shadowing itself in diagonal stripes. */}
-      <directionalLight position={[3, 4, 4]} intensity={2.4} castShadow shadow-normalBias={0.03} />
-      <directionalLight position={[-4, 2, 2]} intensity={0.9} />
-      <directionalLight position={[0, 2, -5]} intensity={1.5} />
+      <directionalLight position={[2.4, 3.4, 4.4]} intensity={2.95} castShadow shadow-normalBias={0.03} />
+      <directionalLight position={[-4, 1, 3]} intensity={0.9} />
+      <directionalLight position={[0, 2, -5]} intensity={2.2} />
 
       <group scale={[fit, 1 / fit, fit]}>
-      {glb && <mesh geometry={glb.geometry} material={gfx.material} castShadow receiveShadow />}
-      {glb === null &&
-        Object.entries(panels).map(([name, geometry]) => (
-          <mesh key={name} geometry={geometry} material={gfx.material} castShadow receiveShadow />
-        ))}
+        {glb && <mesh geometry={glb.geometry} material={gfx.material} castShadow receiveShadow />}
+        {glb === null &&
+          Object.entries(panels).map(([name, geometry]) => (
+            <mesh key={name} geometry={geometry} material={gfx.material} castShadow receiveShadow />
+          ))}
+        {/* The garment is hollow, which would leave a bright hole in the middle of its
+            shadow. This lid faces down, where the shadow is
+            drawn from. It is invisible, but the shadow pass still sees it. */}
+        <mesh position={[0, -panel.h / 2 + 0.01, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[panel.w * 0.45, panel.w * 0.3, 1]}>
+          <circleGeometry args={[1, 32]} />
+          <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        </mesh>
       </group>
 
-      <ContactShadows position={[0, -0.75, 0]} opacity={0.45} scale={4} blur={2.4} far={1.2} />
+      <ContactShadows position={[0, -panel.h / 2 / fit - 0.1, 0]} opacity={0.35} scale={4} blur={2.4} far={1.2} />
       <OrbitControls
         ref={controls}
         enableDamping
@@ -231,7 +242,8 @@ export default function Viewer({ composite, handleRef, onBackVisible }: ScenePro
       dpr={[1, 2]}
       camera={{ position: cameraFor(PRESETS['3/4']).toArray(), fov: 35 }}
       // Required, or toDataURL() returns a blank image.
-      gl={{ preserveDrawingBuffer: true, antialias: true }}
+      // Neutral keeps hues true. The default film curve shifts brand colours.
+      gl={{ preserveDrawingBuffer: true, antialias: true, toneMapping: THREE.NeutralToneMapping }}
       style={{ background: '#101013' }}
     >
       <Scene composite={composite} handleRef={handleRef} onBackVisible={onBackVisible} />

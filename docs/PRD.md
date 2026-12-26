@@ -2,9 +2,13 @@
 
 Technical depth and rationale tables live in [SPEC.md](./SPEC.md). Agents should read this PRD first.
 
+**Status (2026-12-26, `dev` at `0125fd6`):** the full loop is built, but v1 has not met its exit
+criteria. See §13 for progress, [audit.md](./audit.md) for known problems, and
+[handoff.md](./handoff.md) for what to do next and a list of all project documents.
+
 ## 1. Summary
 
-Mock.er is a client-side 3D jersey mockup generator for teamwear designers. A user uploads flat jersey artwork (with or without a background), the app isolates the garment and wraps it onto a procedurally generated basketball jersey mesh, they orbit the garment in the browser, and export any angle as PNG. The wedge is that general mockup tools treat a jersey as a flat canvas. Mock.er understands front, back, side panels, and seams as separate garment surfaces. v1 runs entirely in the browser with no backend, database, or per-render server cost.
+Mock.er is a client-side 3D jersey mockup generator for teamwear designers. A user uploads flat jersey artwork (with or without a background), the app isolates the garment and wraps it onto a 3D jersey mesh, they orbit the garment in the browser, and export any angle as PNG. The wedge is that general mockup tools treat a jersey as a flat canvas. Mock.er understands front, back, side panels, and seams as separate garment surfaces. v1 runs entirely in the browser with no backend, database, or per-render server cost.
 
 ## 2. Goals
 
@@ -62,9 +66,15 @@ Encode panels explicitly, not as scattered conditionals:
 | Back | Derived from base color + mirrored edge-strip carry-over; labeled in UI |
 | Side | Auto-filled from extracted base color; override swatch |
 
-The mesh is **generated procedurally in code** (`src/lib/jersey.ts`): one parametric
-superellipse-torso surface sliced into four indexed panels, with a top-edge function that
-carves the neckline and armholes. No `.glb` is sourced for v1.
+The mesh comes from one of two places:
+
+- **A garment `.glb`** at `public/jersey.glb`, used automatically when present
+  (`src/lib/loadMesh.ts`). Only its shape is used; its UVs are replaced to match the contract below.
+- **A procedural fallback** (`src/lib/jersey.ts`): one parametric superellipse-torso surface
+  sliced into four indexed panels, plus sleeves and a closed hem.
+
+`dev` ships no `.glb`, so it shows the fallback. After three rounds of tuning the fallback still
+looks computer-made (commit `0125fd6`), so a real garment file is the intended path for v1.
 
 Mesh requirements either way: separate UV islands for front / back / left / right, no baked
 textures, clean topology, under ~50k polys.
@@ -72,7 +82,8 @@ textures, clean topology, under ~50k polys.
 #### UV contract (locked)
 
 This is the interface between the geometry and the texture pipeline (§6.4). It is
-load-bearing — both sides are written against it, and any future `.glb` must honor it.
+load-bearing: both sides are written against it. A `.glb` does not need matching UVs, because the
+loader rebuilds them. Sleeves share the UV island of the side panel they sit on.
 
 | Panel  | UV island            | Canvas region (px, 2048²)  |
 |--------|----------------------|----------------------------|
@@ -173,7 +184,7 @@ See [SPEC.md](./SPEC.md) for full rationale table. Summary:
 
 - Real UV-mapped mesh, not generative AI.
 - Browser three.js only; zero per-render cost.
-- Mesh generated procedurally in code, not sourced. A `.glb` is the upgrade path, behind one module.
+- A garment `.glb` is used when present; the procedural mesh is the fallback.
 - Flat artwork only (no baked shading), but a background is fine — the app isolates the garment.
 - Front artwork is warped to the garment silhouette, not fitted as a rectangle.
 - Derived back is explicit in product and UI.
@@ -181,11 +192,12 @@ See [SPEC.md](./SPEC.md) for full rationale table. Summary:
 
 ## 10. Assets to source
 
-**Nothing.** v1 ships with zero downloaded assets and zero licensing risk.
+**One: a garment mesh.** Everything else is generated in code. `main` holds a candidate, a T-shirt
+shape credited to an MIT-licensed project. Confirm that licence covers the mesh before shipping it.
 
 | Asset | v1 | Upgrade path |
 |---|---|---|
-| Basketball jersey mesh | Generated procedurally (`src/lib/jersey.ts`) | Licensed or commissioned `.glb` that honors the §6.2 UV contract |
+| Garment mesh | `.glb` at `public/jersey.glb`, with the procedural mesh as fallback | A commissioned basketball jersey `.glb` |
 | Studio lighting | Three-point lights + contact shadows | `.hdr` in `public/` via `<Environment files>` |
 | Fabric normal | Generated procedurally | CC0 normal + roughness maps (ambientCG, Poly Haven) |
 
@@ -205,6 +217,12 @@ Blender (free) would only be needed to verify UV islands on a future `.glb`, not
 2. Typical Photoshop exports are flat artwork, not shaded mockups.
 3. Cheap derived back (base color + stripe carry-over) is acceptable for v1.
 
+| # | Result so far |
+|---|---|
+| 1 | **Not proven.** The first look failed (commit `6c33b4c`). Later fixes helped, but the audit found bent lines, squeezed artwork, and false ribbing (A-02 to A-04) |
+| 2 | Not tested with real designer files |
+| 3 | Not tested with a designer. The back currently shows mirrored letters (A-05) |
+
 ## 12. Build order
 
 Milestone = steps 1–4. Steps 5–8 follow once the render is validated.
@@ -218,14 +236,18 @@ Milestone = steps 1–4. Steps 5–8 follow once the render is validated.
 7. Three-point lighting + procedural fabric material pass
 8. Angle presets + fixed-resolution PNG export
 
+All eight are built. **Step 4 has not passed.** What comes next is in [build-plan.md](./build-plan.md).
+
 ## 13. Success criteria (v1 exit)
 
-- User can upload flat artwork (background or not) and see it wrapped onto the front panel of a 3D jersey.
-- User can orbit the jersey smoothly in the browser.
-- User can export PNG from current view or presets.
-- Derived back is labeled in the UI; side panels fill from base color with override.
-- Entire flow runs client-side with no account or server dependency.
-- Flat PNG on mesh passes the "client-ready" eye test (assumption 1).
+| Criterion | Status on 2026-12-26 |
+|---|---|
+| User can upload flat artwork (background or not) and see it wrapped onto the front panel of a 3D jersey | Works; busy backgrounds fail without a clear warning (A-10) |
+| User can orbit the jersey smoothly in the browser | Works; smoothness not measured on a real GPU |
+| User can export PNG from current view or presets | Met |
+| Derived back is labeled in the UI; side panels fill from base color with override | Partly met; the label is missing from exports (A-01), and the override also recolors the back (A-11) |
+| Entire flow runs client-side with no account or server dependency | Met |
+| Flat PNG on mesh passes the "client-ready" eye test (assumption 1) | **Not met** |
 
 ## 14. Out of scope (later)
 
@@ -235,6 +257,35 @@ Poster generator with live editable text, t-shirt/hoodie meshes, panel-separated
 
 - [ ] De-shading pipeline if users upload baked mockup renders? v1 only detects and warns via
       `looksBaked` (§6.1); it does not correct.
+- [ ] Is a T-shirt shape acceptable for v1, or must it be a basketball jersey?
+- [ ] Should exports that show the back carry a "derived" caption inside the image?
+- [ ] Light or dark interface? See [design-plan.md](./design-plan.md).
+- [ ] Add an optional back upload to v1? Some similar products (§16) give the back its own artwork. The
+      derived back would stay as the default when only a front is uploaded.
 
-Mesh sourcing (§10), export resolution and preset angles (§6.6), and CMYK/RGB toggle behavior
+Export resolution and preset angles (§6.6), and CMYK/RGB toggle behavior
 (§5 story 7, §7) are resolved and recorded in those sections.
+
+## 16. Similar products
+
+From each product's own website on 2026-12-26. None were tested hands-on.
+
+| | [Konfiwear](https://konfiwear.com/solutions/3d-jersey-mockup) | [LoomDraw](https://www.loomdraw.com/) | [3DMockups](https://www.3dmockups.app/mockup-generators) | Mock.er |
+|---|---|---|---|---|
+| Input | AI, EPS, PDF, SVG, PNG, JPG | Text brief, references, or PNG, JPG, WebP | PNG, or AI-made artwork | One image, any background |
+| How art fits the garment | Laid out on a 2048 px UV sheet for exact alignment | Separate front, back, sleeve, and collar panels | Placed on the 3D garment; all-over prints cover every panel and sleeve | Fitted to the front automatically |
+| Back | Not described; likely part of the sheet | Its own panel, with player name and number | Its own surface | Derived from the front |
+| Client review | Link with comments and approval | View-only 3D link | Not described | Send the PNG |
+| Output | 3D link and quote | Print-ready CMYK PDFs | Photos and video, on paid plans | PNG |
+| Uses AI for | Photos of a model wearing the design | Drawing the kit | Making artwork | Nothing |
+
+**What this means for Mock.er**
+
+- **Our edge is the automatic fit.** A designer can drop in a flat front image with no template or
+  layout work. None of these pages describe doing that, so the wrap has to look right.
+- **Our gap is the back.** LoomDraw and 3DMockups put the designer's artwork on it. Mock.er fills it
+  in from the front, along with the sides.
+- **Basketball needs its own shape.** 3DMockups describes its basketball jersey as sleeveless with
+  deep armholes, which the T-shirt candidate in §10 is not.
+- **Client links need a backend**, which v1 rules out (§8). Consider them only after v1.
+

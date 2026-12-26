@@ -30,19 +30,19 @@ export async function serve(port = 4123) {
 
 export const fixture = (name) => fileURLToPath(new URL(`fixtures/${name}.png`, import.meta.url));
 
-const revision = (page) => page.evaluate(() => Number(document.querySelector('canvas')?.dataset.revision ?? 0));
+const revision = (page) => page.evaluate(() => Number(document.querySelector('canvas[data-engine]')?.dataset.revision ?? 0));
 
 /** Opens the app and waits until the garment is on screen. */
 export async function openApp(page, url) {
   await page.goto(url);
-  await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.revision) > 0, null, { timeout: 60_000 });
+  await page.waitForFunction(() => Number(document.querySelector('canvas[data-engine]')?.dataset.revision) > 0, null, { timeout: 60_000 });
 }
 
 /** Uploads through the real file input and waits until the garment shows the result. */
 export async function upload(page, file, input = 0) {
   const before = await revision(page);
   await page.locator('input[type=file]').nth(input).setInputFiles(file);
-  await page.waitForFunction((n) => Number(document.querySelector('canvas')?.dataset.revision) > n, before, { timeout: 60_000 });
+  await page.waitForFunction((n) => Number(document.querySelector('canvas[data-engine]')?.dataset.revision) > n, before, { timeout: 60_000 });
 }
 
 export async function goTo(page, view) {
@@ -51,4 +51,4 @@ export async function goTo(page, view) {
 }
 
 /** The viewer's own pixels, without the interface on top. */
-export const snapshot = (page) => page.evaluate(() => document.querySelector('canvas').toDataURL('image/png'));
+export const snapshot = (page) => page.evaluate(() => document.querySelector('canvas[data-engine]').toDataURL('image/png'));

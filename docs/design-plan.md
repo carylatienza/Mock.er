@@ -1,6 +1,6 @@
 # Mock.er design plan
 
-**Status: proposal.** The visual direction below needs sign-off before anything is built. It is Phase 3 of the [build plan](./build-plan.md), so it waits until the render passes its go/no-go.
+**Status: built, waiting for your review.** Phase 3 of the [build plan](./build-plan.md) follows this design. Run `npm run shots:ui` to see every state at three widths. Changes made while building are listed at the end.
 
 ## Principles
 
@@ -108,12 +108,12 @@ Today's interface goes down to 9 px.
 | Moment | Text |
 |---|---|
 | Empty headline | Turn flat artwork into 3D. |
-| Empty help | Drop a jersey design and see it on a real garment. |
+| Empty help | See your jersey design on a real garment. |
 | Working | Mapping your artwork… |
 | Bad cut-out | We couldn't separate the jersey from its background. Try a transparent PNG. |
 | Baked shading | This image already has shadows, so it may look muddy. Flat artwork works best. |
 | Unreadable file | We couldn't open that file. Try a PNG or JPG. |
-| Derived badge | Derived back · made from your base colour, not your artwork |
+| Derived badge | Derived back · guessed from the front |
 | Export caption | Back derived from front artwork |
 
 ## Motion
@@ -125,15 +125,25 @@ Today's interface goes down to 9 px.
 
 ## Accessibility checklist
 
-- [ ] The whole flow works by keyboard, with visible focus
-- [ ] All text reaches 4.5:1
-- [ ] Warnings are announced to screen readers
-- [ ] The viewer has a text label naming the current view
-- [ ] Touch targets are at least 44 px on phones
-- [ ] Nothing depends on colour alone
+- [x] The whole flow works by keyboard, with visible focus *(tested)*
+- [x] All text reaches 4.5:1 *(tested in every state)*
+- [ ] Warnings are announced to screen readers *(built, not yet tried with a real screen reader)*
+- [x] The viewer has a text label naming the current view
+- [x] Touch targets are at least 44 px on phones *(tested)*
+- [x] Nothing depends on colour alone
 
 ## Decide before building
 
 1. **Light or dark?** Recommended: light.
 2. **Where does the export caption go?** Recommended: bottom left, small, only when the back is visible.
 3. **Is the transparent export background intended?** It is what happens today, but no document says so. Recommended: keep it and add a white option later.
+
+## What changed while building
+
+| Planned | Built | Why |
+|---|---|---|
+| "Wrap" and "Graphic" | **Full jersey** and **Logo on chest** | Says what happens, with no jargon |
+| Upload area in the sidebar and over the jersey | Sidebar only, plus drop anywhere | One clear next step, and the jersey stays visible |
+| RGB or CMYK switch | Both shown together | One control fewer |
+| Front preview only | Front and optional back, side by side on phones | The back can now be uploaded |
+| Stacked layout below 1024 px | Same, but side by side on a phone held sideways | Stacking left the jersey too little height |

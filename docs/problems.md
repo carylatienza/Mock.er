@@ -71,3 +71,37 @@ Problems hit while building v1, in plain language. Newest last. Task numbers ref
 **What happened:** chevrons that flatten out near the shoulder were copied to the back as bands.
 
 **Fix:** a band must fill at least one full row, edge to edge, before it is carried over.
+
+## 10. Tapping a control scrolled the whole page
+
+**What happened:** on phones and tablets, choosing "Logo on chest" pushed the header and jersey off the screen. The hidden radio buttons were positioned against the page instead of their panel, so the browser scrolled the page to reach them.
+
+**Fix:** the controls are now anchored inside their panel, and the page itself cannot scroll. A test taps each kind of control on a phone, upright and sideways.
+
+**Watch for:** any new visually hidden input needs a parent with `relative`.
+
+## 11. Three new tests could not fail
+
+**What happened:** all the interface tests passed first time. Putting old bugs back showed that three of four tests missed them, for example because no test screen was narrow enough to crop the jersey.
+
+**Fix:** the tests are stricter, and each one now fails when its bug returns.
+
+**Watch for:** a new test that has never failed proves little. Break the code once to check it.
+
+## 12. A flick made the camera miss its view
+
+**What happened:** pressing a view button straight after a fast drag left the jersey 1.4° off. That is enough to name the export "custom" instead of "left".
+
+**Fix:** the leftover spin is cancelled before the camera moves.
+
+## 13. A test that failed at random
+
+**What happened:** the keyboard test sometimes timed out waiting for the file picker. The app opened it every time. The test tool only starts watching when asked, and lost that race in 8 of 12 runs.
+
+**Fix:** the test starts watching when the page opens. 12 of 12 runs then passed.
+
+## 14. A pale ring around logos
+
+**What happened:** logos on a white background kept a one-pixel white outline on the jersey.
+
+**Fix:** pixels on the cut edge now take the colour just inside them.

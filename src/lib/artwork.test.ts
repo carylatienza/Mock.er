@@ -7,6 +7,7 @@ import type { RGB } from './color.ts';
 import { deriveBack } from './deriveBack.ts';
 import { exportName } from './exportImage.ts';
 import { NOTICES } from './notices.ts';
+import { withoutFringe } from './segment.ts';
 import { makeImageData } from './warp.ts';
 
 const done = new Map<string, Artwork>();
@@ -54,6 +55,24 @@ test('a jersey keeps its largest piece, and a logo keeps every piece', () => {
   const { mask } = processArtwork(img);
   assert.equal(mask.bbox.maxX, 129);
   assert.equal(mask.pieces.bbox.maxX, 249);
+});
+
+test('a logo keeps none of its old background around the edge', () => {
+  const RED: RGB = [200, 16, 46];
+  const { image, mask } = art('logo');
+  const clean = { ...image, data: withoutFringe(image.data, mask.pieces.alpha, image.width, image.height) } as ImageData;
+  const { width, height } = image;
+  const pale = (img: ImageData) => {
+    let n = 0;
+    for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x, a = mask.pieces.alpha;
+      const onEdge = a[i] && !(a[i - 1] && a[i + 1] && a[i - width] && a[i + width]);
+      if (onEdge && !isColor(img, x, y, RED, 30)) n++;
+    }
+    return n;
+  };
+  assert.ok(pale(image) > 500, 'the fixture should have a pale edge to clean');
+  assert.equal(pale(clean), 0);
 });
 
 test('the derived back keeps stripes and bands, and shows no letters', () => {

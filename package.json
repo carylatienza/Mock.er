@@ -15,7 +15,8 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "fixtures": "node scripts/make-fixtures.mjs",
     "shots": "node scripts/shots.mjs",
-    "test:app": "node --test tests/app.test.mjs"
+    "test:app": "node --test --test-concurrency=1 tests/app.test.mjs tests/interface.test.mjs",
+    "shots:ui": "node scripts/shots-ui.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",
@@ -31,6 +32,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "axe-core": "^4.14.1",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "playwright": "^1.66.1",

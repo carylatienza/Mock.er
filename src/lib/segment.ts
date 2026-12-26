@@ -172,3 +172,32 @@ function keepLargest(solid: Uint8Array, width: number, height: number) {
   if (!best) return;
   for (let i = 0; i < n; i++) if (label[i] !== best) solid[i] = 0;
 }
+
+/**
+ * Pixels on a hard cut edge are part artwork, part old background, and show up as a
+ * pale ring on the jersey. This gives them the colour of the artwork just inside.
+ */
+export function withoutFringe(pixels: Uint8ClampedArray, alpha: Uint8Array, width: number, height: number): Uint8ClampedArray {
+  const out = pixels.slice();
+  const edge = new Uint8Array(alpha.length);
+  const around = (i: number, reach: number, visit: (j: number) => void) => {
+    const x = i % width, y = (i - x) / width;
+    for (let yy = Math.max(0, y - reach); yy <= Math.min(height - 1, y + reach); yy++)
+      for (let xx = Math.max(0, x - reach); xx <= Math.min(width - 1, x + reach); xx++) visit(yy * width + xx);
+  };
+  const edges: number[] = [];
+  for (let i = 0; i < alpha.length; i++) {
+    if (alpha[i] !== 255) continue;
+    around(i, 1, (j) => { if (alpha[j] === 0) edge[i] = 1; });
+    if (edge[i]) edges.push(i);
+  }
+  for (const i of edges) {
+    let r = 0, g = 0, b = 0, n = 0;
+    around(i, 2, (j) => {
+      if (alpha[j] !== 255 || edge[j]) return;
+      r += pixels[j * 4]; g += pixels[j * 4 + 1]; b += pixels[j * 4 + 2]; n++;
+    });
+    if (n) { out[i * 4] = r / n; out[i * 4 + 1] = g / n; out[i * 4 + 2] = b / n; } // hairlines have no inside, so they stay
+  }
+  return out;
+}

@@ -20,7 +20,7 @@ try {
     const [front, back] = name.split('+');
     await upload(page, fixture(front));
     if (back) await upload(page, fixture(back), 1);
-    if (name === 'logo') await page.getByRole('button', { name: /graphic/i }).click();
+    if (name === 'logo') await page.getByText('Logo on chest').click();
     rows += `<h2>${name}</h2>`;
     for (const view of VIEWS) {
       await goTo(page, view);

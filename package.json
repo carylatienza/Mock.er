@@ -14,7 +14,8 @@
     "test": "node --test \"src/lib/**/*.test.ts\"",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "fixtures": "node scripts/make-fixtures.mjs",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "test:app": "node --test tests/app.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",

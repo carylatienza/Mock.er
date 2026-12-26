@@ -8,13 +8,12 @@ import * as THREE from 'three';
 
 import { JERSEY, buildJersey } from '@/lib/jersey';
 import { TEX_SIZE, drawComposite, makeFabricNormal, type CompositeOpts } from '@/lib/texture';
+import { azimuthOf, isBackVisible } from '@/lib/backVisible';
+import { EXPORT_SIZE, captioned, exportName, savePNG } from '@/lib/exportImage';
 import { PRESETS, type Preset } from '@/lib/presets';
 import { loadJerseyGLB, type LoadedJersey } from '@/lib/loadMesh';
 import { TEE } from '@/lib/panels';
-import { bodyAspect, canWarp } from '@/lib/warp';
 
-// Fixed export size so a client deliverable does not vary with window size.
-const EXPORT_SIZE = 1600;
 const CAM_DIST = 3.1;
 const CAM_HEIGHT = 0.35;
 
@@ -29,7 +28,8 @@ const MAX_FIT = 1.25;
 
 export type ViewerHandle = {
   goTo: (preset: Preset) => void;
-  exportPNG: () => void;
+  /** Rejects if the browser cannot make the image. */
+  exportPNG: () => Promise<void>;
 };
 
 function cameraFor(azimuthDeg: number) {
@@ -105,12 +105,10 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
   // Width and height are fitted separately, so artwork of another shape would come
   // out stretched. A shirt cut slightly wider looks normal and a stretched number
   // does not, so the garment changes shape instead of the artwork.
-  const { mask, mode } = composite;
-  const fit = useMemo(() => {
-    if (mode !== 'wrap' || !mask || !canWarp(mask)) return 1;
-    const ratio = bodyAspect(mask) / (panel.w / panel.h);
-    return Math.sqrt(Math.min(MAX_FIT, Math.max(MIN_FIT, ratio)));
-  }, [mask, mode, panel]);
+  const aspect = composite.mode === 'wrap' ? composite.front?.aspect : null;
+  const ratio = aspect ? aspect / (panel.w / panel.h) : 1;
+  const fit = Math.sqrt(Math.min(MAX_FIT, Math.max(MIN_FIT, ratio)));
+  const derived = composite.front !== null && composite.back === null;
 
   // Redraw the 2048² atlas only when the composite inputs actually change.
   // Flagging it every frame would re-upload 16MB to the GPU per tick.
@@ -151,42 +149,43 @@ function Scene({ composite, handleRef, onBackVisible }: SceneProps) {
         camera.lookAt(0, 0, 0);
         controls.current?.update();
       },
-      exportPNG() {
+      async exportPNG() {
         const size = gl.getSize(new THREE.Vector2());
         const pixelRatio = gl.getPixelRatio();
         const cam = camera as THREE.PerspectiveCamera;
         const aspect = cam.aspect;
 
-        // Render synchronously at a fixed size: otherwise toDataURL captures
-        // the previous frame, at whatever resolution the window happens to be.
-        gl.setPixelRatio(1);
-        gl.setSize(EXPORT_SIZE, EXPORT_SIZE, false);
-        cam.aspect = 1;
-        cam.updateProjectionMatrix();
-        gl.render(scene, cam);
-        const url = gl.domElement.toDataURL('image/png');
+        const angle = azimuthOf(cam.position);
+        const labelled = derived && isBackVisible(angle);
 
-        gl.setPixelRatio(pixelRatio);
-        gl.setSize(size.x, size.y, false);
-        cam.aspect = aspect;
-        cam.updateProjectionMatrix();
-        gl.render(scene, cam);
-
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `mocker-${Date.now()}.png`;
-        a.click();
+        // Render and copy in one go: a frame later, the canvas holds the on-screen
+        // view again, at whatever resolution the window happens to be.
+        let picture: HTMLCanvasElement;
+        try {
+          gl.setPixelRatio(1);
+          gl.setSize(EXPORT_SIZE, EXPORT_SIZE, false);
+          cam.aspect = 1;
+          cam.updateProjectionMatrix();
+          gl.render(scene, cam);
+          picture = captioned(gl.domElement, labelled);
+        } finally {
+          gl.setPixelRatio(pixelRatio);
+          gl.setSize(size.x, size.y, false);
+          cam.aspect = aspect;
+          cam.updateProjectionMatrix();
+          gl.render(scene, cam);
+        }
+        await savePNG(picture, exportName(angle, labelled));
       },
     };
     return () => {
       ref.current = null;
     };
-  }, [camera, gl, handleRef, scene]);
+  }, [camera, derived, gl, handleRef, scene]);
 
   const seenBack = useRef(false);
   useFrame(() => {
-    const az = Math.abs((Math.atan2(camera.position.x, camera.position.z) * 180) / Math.PI);
-    const back = az > 120;
+    const back = isBackVisible(azimuthOf(camera.position));
     if (back !== seenBack.current) {
       seenBack.current = back;
       onBackVisible(back);
@@ -241,7 +240,7 @@ export default function Viewer({ composite, handleRef, onBackVisible }: ScenePro
       shadows
       dpr={[1, 2]}
       camera={{ position: cameraFor(PRESETS['3/4']).toArray(), fov: 35 }}
-      // Required, or toDataURL() returns a blank image.
+      // Required, or copying the canvas gives a blank image.
       // Neutral keeps hues true. The default film curve shifts brand colours.
       gl={{ preserveDrawingBuffer: true, antialias: true, toneMapping: THREE.NeutralToneMapping }}
       style={{ background: '#101013' }}

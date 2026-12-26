@@ -23,10 +23,14 @@ export function readPng(path) {
       const left = i >= channels ? rows[y * stride + i - channels] : 0;
       const up = y ? rows[(y - 1) * stride + i] : 0;
       const corner = y && i >= channels ? rows[(y - 1) * stride + i - channels] : 0;
-      const guess = left + up - corner;
-      const [dl, du, dc] = [left, up, corner].map((v) => Math.abs(guess - v));
-      const paeth = dl <= du && dl <= dc ? left : du <= dc ? up : corner;
-      const add = [0, left, up, (left + up) >> 1, paeth][filter];
+      let add = 0;
+      if (filter === 1) add = left;
+      else if (filter === 2) add = up;
+      else if (filter === 3) add = (left + up) >> 1;
+      else if (filter === 4) {
+        const dl = Math.abs(up - corner), du = Math.abs(left - corner), dc = Math.abs(left + up - 2 * corner);
+        add = dl <= du && dl <= dc ? left : du <= dc ? up : corner;
+      }
       rows[y * stride + i] = raw[y * (stride + 1) + 1 + i] + add;
     }
   }

@@ -2,6 +2,19 @@
 
 The full path from `dev` at `0125fd6` to a finished v1. Updated 2026-12-26.
 
+**Status on 2026-12-26: Phases 0 to 5 are built and in review.** What remains needs people:
+
+| Task | Waiting for |
+|---|---|
+| 1.1 Garment licence | An answer from the model's source |
+| 1.2, 1.8 Real artwork and go/no-go | Designers. The build went ahead first, by agreement |
+| 3.1 Agree on the screens | A review of the finished interface |
+| 5.2, 5.6 Host and release | The project owner |
+| 5.5 Real devices | Anyone with a Mac, iPhone, or Android phone |
+| 6 Exit review | The release |
+
+The text below is the original plan. Where the build differs, the reason is in [build-log.md](./build-log.md) and [problems.md](./problems.md). The main ones: the derived-back label starts at 45°, not 70°; the back runs from seam to seam, with side panels painted on it; and browser tests live in `tests/`.
+
 It continues PRD §12: all eight steps there are built, but step 4 ("Look at it") has not passed. IDs such as A-02 refer to [audit.md](./audit.md). IDs such as P-1 are [new findings](#new-findings) from writing this plan. Record finished work in [build-log.md](./build-log.md).
 
 ## The plan in one minute

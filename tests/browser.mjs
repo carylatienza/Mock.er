@@ -1,9 +1,9 @@
 // Shared helpers for anything that drives the real app in a browser.
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+/** Serves the production build, with its security headers. Run `npm run build` first. */
+export { startServer as serve } from '../scripts/serve.mjs';
 
 /** BROWSER picks the engine. Chromium means the installed Edge or Chrome, which needs no download. */
 export async function launch() {
@@ -12,20 +12,6 @@ export async function launch() {
   const installed = process.platform === 'win32' ? 'msedge' : 'chrome'; // GitHub's machines include Chrome
   const browser = await engine.launch(name === 'chromium' ? { channel: installed } : {});
   return { browser, close: () => browser.close() };
-}
-
-/** Serves the production build. Run `npm run build` first. */
-export async function serve(port = 4123) {
-  const next = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url));
-  const child = spawn(process.execPath, [next, 'start', '-p', String(port)], { cwd: root, stdio: 'ignore' });
-  const url = `http://localhost:${port}/`;
-  for (let i = 0; i < 100; i++) {
-    if (child.exitCode !== null) throw new Error('The server stopped. Is the port free, and is the app built?');
-    if (await fetch(url).then((r) => r.ok, () => false)) return { url, stop: () => child.kill() };
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  child.kill();
-  throw new Error('The server did not start.');
 }
 
 export const fixture = (name) => fileURLToPath(new URL(`fixtures/${name}.png`, import.meta.url));

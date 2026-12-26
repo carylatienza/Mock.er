@@ -70,7 +70,7 @@ export default function ArtworkCard({ side, upload, mode, busy, onFile, onRemove
           </>
         )}
         {busy && (
-          <span className="absolute inset-0 flex items-center justify-center bg-surface/85">
+          <span className="absolute inset-0 flex items-center justify-center bg-surface">
             <Spinner />
           </span>
         )}

@@ -1,48 +1,49 @@
 # Mock.er
 
-A 3D jersey mockup generator for teamwear designers. Upload flat jersey artwork, get a
-rotatable 3D jersey you can export angles from.
+Turn flat jersey artwork into a 3D jersey you can rotate and save as an image. For teamwear designers who need a quick, honest preview to show a client.
 
-100% client-side. No backend, no database, no accounts, no per-render cost — the mesh, the
-texture pipeline, and the PNG export all run in the browser.
+![The Mock.er editor on a desktop and a phone](docs/images/phase-3-interface.jpg)
 
-## Flow
+Everything runs in the browser. There is no server, account, or tracking, and artwork never leaves the device.
 
-1. **Upload** one jersey design, with or without a background.
-2. **Wrap** — the app isolates the garment and warps it onto the front panel so its neckline,
-   hem, and side seams land on the mesh's. Sides fill from the extracted base color; the back
-   is derived from that color and labeled derived in the UI.
-3. **Orbit** the jersey freely.
-4. **Export** the current view or a preset angle (Front, Back, Left, Right, 3/4) as a fixed
-   1600x1600 PNG.
+## What it does
 
-## Development
+1. **Upload** a jersey design, on a transparent or plain background. The app cuts it out and shows you the result.
+2. **See it in 3D.** The design is fitted to the front from shoulders to hem. For a logo, choose **Logo on chest** instead.
+3. **Turn it** by dragging, or pick Front, 3/4, Right, Back, or Left.
+4. **Export** the view as a 1600×1600 PNG with a transparent background.
+
+If you only upload a front, the back is a guess: the base colour, plus any stripes and bands that clearly run round the body. Every export that shows a guessed back says so in the picture and in its file name. Upload the real back to remove the label.
+
+## Run it
+
+Needs Node 22.18 or newer.
 
 ```bash
 npm install
-npm run dev
+npm run dev      # http://localhost:3000
 ```
 
-```bash
-npm run check   # types, lint, tests, and build: run before every pull request
-npm start       # serve the build
-```
+| Command | What it does |
+|---|---|
+| `npm run check` | Types, lint, unit tests, and build. Run it before every pull request |
+| `npm run test:app` | Drives the built app in a real browser. Set `BROWSER=firefox` or `webkit` for others |
+| `npm start` | Serves the finished build with its security headers |
+| `npm run shots` | Saves every test design from every angle to `.shots/sheet.png` |
+| `npm run shots:ui` | Saves every screen at three widths to `.shots/` |
+| `npm run speed` | Measures page freezes and colour-drag smoothness |
+| `npm run brand` | Redraws the icons and sharing image |
 
-Needs Node 22.18 or newer, because the tests run TypeScript directly.
+The browser tests use the Edge or Chrome already on your computer. For the others, run `npx playwright install firefox webkit` once.
 
-## How it works
+## Put it online
 
-The garment is `public/jersey.glb` when that file is present, and a mesh generated in
-`src/lib/jersey.ts` when it is not. Either way the surface is divided into four panels (front, back,
-left, right), each mapped to a fixed quadrant of a 2048² texture canvas. That UV contract is the interface everything downstream is written against.
+`npm run build` creates plain files in `out/`, which any static host can serve.
 
-The texture pipeline is three stages: **isolate** (`src/lib/segment.ts`) pulls the garment out of
-the upload via alpha or border flood-fill; **wrap** (`src/lib/warp.ts`) builds a per-column
-silhouette and inverse-maps the source into the front UV island, normalizing every column between
-the garment's own top and bottom contour; **composite** (`src/lib/texture.ts`) fills the side and
-derived back panels. Warping to the silhouette rather than fitting a rectangle is what makes the
-design read as fabric instead of a sticker.
+- **Set `SITE_URL`** to the public address when building, or the sharing image will not show in chat apps.
+- **Security headers** are ready in `public/_headers` (Cloudflare Pages, Netlify) and `vercel.json`. On another host, copy them from there.
+- **Not yet cleared:** the garment model's licence is unproven. Read [THIRD_PARTY.md](THIRD_PARTY.md) before any public release.
 
-For a bare logo or crest, switch to "place as graphic" — aspect-preserving fit plus manual nudge.
+## Learn more
 
-Product requirements: [docs/PRD.md](docs/PRD.md). Technical spec: [docs/SPEC.md](docs/SPEC.md).
+Start with the [handoff](docs/handoff.md). It says where things stand, where the code is, and which document answers which question.

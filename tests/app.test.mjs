@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { fixture, goTo, launch, openApp, serve, upload } from './browser.mjs';
+import { readFileSync } from 'node:fs';
+import { parseHeaders } from '../scripts/serve.mjs';
 import { readPng } from './png.mjs';
 
 let server, browser, close, page;
@@ -14,6 +16,7 @@ before(async () => {
   page = await context.newPage();
   page.on('request', (r) => requests.push(r.url()));
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text())); // includes anything the security headers block
 });
 after(async () => {
   await close?.();
@@ -90,4 +93,26 @@ test('nothing leaves the site, and nothing crashes', () => {
   const outside = requests.filter((url) => !url.startsWith(server.url) && !/^(blob|data):/.test(url));
   assert.deepEqual(outside, []);
   assert.deepEqual(errors, []);
+});
+
+test('the browser itself refuses to send anything elsewhere', async () => {
+  const blocked = await page.evaluate(() => new Promise((resolve) => {
+    addEventListener('securitypolicyviolation', (e) => resolve(e.effectiveDirective));
+    fetch('https://example.com', { method: 'POST', body: 'artwork' }).then(() => resolve('sent'), () => {});
+  }));
+  assert.equal(blocked, 'connect-src');
+});
+
+test('every host gets the same security headers', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const vercel = JSON.parse(read('../vercel.json')).headers.map(({ source, headers }) =>
+    [source.replace('(.*)', '*'), Object.fromEntries(headers.map((h) => [h.key, h.value]))]);
+  assert.deepEqual(vercel, parseHeaders(read('../public/_headers')));
+});
+
+test('a wrong address gets a page that leads back', async () => {
+  const response = await page.goto(`${server.url}nothing-here`);
+  assert.equal(response.status(), 404);
+  await page.getByRole('link', { name: 'Open Mock.er' }).click();
+  await page.getByText('Turn flat artwork into 3D.').waitFor();
 });

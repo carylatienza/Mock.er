@@ -2,8 +2,8 @@
 
 Technical depth and rationale tables live in [SPEC.md](./SPEC.md). Agents should read this PRD first.
 
-**Status (2026-12-26, `dev` at `0125fd6`):** the full loop is built, but v1 has not met its exit
-criteria. See §13 for progress, [audit.md](./audit.md) for known problems, and
+**Status (2026-12-26):** v1 is built and in review. The one exit criterion still open is whether
+designers accept the render. See §13 for progress, [problems.md](./problems.md) for known issues, and
 [handoff.md](./handoff.md) for what to do next and a list of all project documents.
 
 ## 1. Summary
@@ -43,10 +43,10 @@ Designers need confidence that an unknown back is **labeled derived**, not silen
 1. **Upload** — I upload one image of flat jersey artwork, with or without a background. The app isolates the garment and the front panel receives the design.
 2. **Orbit** — I drag to rotate the jersey freely around an invisible mannequin (garment only, no body).
 3. **Export** — I export the current view or a preset angle as PNG.
-4. **Derived back** — When only one image is uploaded, the back is filled from extracted base color (and side stripe carry-over). The UI clearly labels the back as derived.
+4. **Derived back** — When only one image is uploaded, the back is filled from extracted base color, plus stripes and bands that clearly run round the body. The UI and every export that shows it label the back as derived. I can upload the real back instead.
 5. **Side panels** — Side panels auto-fill from extracted base color, with an optional override swatch.
 6. **Placement** — Default is **wrap**: the isolated garment is warped to the mesh silhouette so its neckline, hem, and side seams land on the mesh's. For a bare logo or crest I switch to **place as graphic**, which does an aspect-preserving auto-fit on the front panel plus a manual nudge handle.
-7. **Color mode** — I can toggle the extracted base color's numeric readout between hex/RGB and approximate CMYK. Display only; it does not change the render. No Pantone (licensed IP).
+7. **Color readout** — I can see the extracted base color as hex and as approximate CMYK. Display only; it does not change the render. No Pantone (licensed IP).
 
 ## 6. Functional requirements
 
@@ -63,18 +63,20 @@ Encode panels explicitly, not as scattered conditionals:
 | Panel | v1 behavior |
 |---|---|
 | Front | User artwork warped onto the front UV island |
-| Back | Derived from base color + mirrored edge-strip carry-over; labeled in UI |
-| Side | Auto-filled from extracted base color; override swatch |
+| Back | Uploaded, or derived from base color plus solid stripes and full bands; labeled in the UI and the export |
+| Side panels | Painted on the edges of the back when a side color is chosen |
+| Sleeves | Extracted base color, or the side color |
 
 The mesh comes from one of two places:
 
 - **A garment `.glb`** at `public/jersey.glb`, used automatically when present
   (`src/lib/loadMesh.ts`). Only its shape is used; its UVs are replaced to match the contract below.
 - **A procedural fallback** (`src/lib/jersey.ts`): one parametric superellipse-torso surface
-  sliced into four indexed panels, plus sleeves and a closed hem.
+  sliced into a front and a back, plus sleeves and a closed hem.
 
-`dev` ships no `.glb`, so it shows the fallback. After three rounds of tuning the fallback still
-looks computer-made (commit `0125fd6`), so a real garment file is the intended path for v1.
+The repository includes a T-shirt model. Its licence is unproven, see
+[THIRD_PARTY.md](../THIRD_PARTY.md). The fallback looks computer-made, so a cleared garment file is
+the intended path for release.
 
 Mesh requirements either way: separate UV islands for front / back / left / right, no baked
 textures, clean topology, under ~50k polys.
@@ -83,7 +85,8 @@ textures, clean topology, under ~50k polys.
 
 This is the interface between the geometry and the texture pipeline (§6.4). It is
 load-bearing: both sides are written against it. A `.glb` does not need matching UVs, because the
-loader rebuilds them. Sleeves share the UV island of the side panel they sit on.
+loader rebuilds them. Front and back each run from side seam to side seam. The two side islands
+belong to the sleeves.
 
 | Panel  | UV island            | Canvas region (px, 2048²)  |
 |--------|----------------------|----------------------------|
@@ -115,15 +118,14 @@ top edge lands, which is what makes a mockup read as a sticker on a mannequin.
 2. **Wrap** (`src/lib/warp.ts`) — build a per-column silhouette (topY / bottomY for every column
    of the source), then fill the front UV island by inverse mapping: for each destination texel,
    `srcX = minX + u*(maxX-minX)` and `srcY = lerp(topY(srcX), bottomY(srcX), 1-v)`, sampled
-   bilinearly. Every column is normalized between the garment's own top and bottom contour, so
+   bilinearly. Below the shoulders every row stays level, so chest bands do not bend. Every column is normalized between the garment's own top and bottom contour, so
    the design's neckline lands on the mesh's neckline, its hem on the hem, its side seams on the
    seams. This is what makes it wrap as fabric rather than sit flat.
-3. **Composite** (`src/lib/texture.ts`) — sides from the extracted base color or the override
-   swatch; derived back from base color plus mirrored left/right edge-strip carry-over from the
-   warped front. Apply the composited 2048² canvas to the mesh material.
+3. **Composite** (`src/lib/texture.ts`) — sleeves and side panels from the extracted base color or the
+   override swatch; the back as uploaded, or derived (`src/lib/deriveBack.ts`). Apply the composited 2048² canvas to the mesh material.
 
-**Guard:** if the mask is empty or covers under ~10% of the frame, segmentation has failed. Warn
-rather than silently wrapping garbage.
+**Guard:** if the mask is empty, covers under ~10% or over 95% of the frame, or reaches more than 25%
+of its border, segmentation has failed. Warn, with the cause and a next step.
 
 **Known ceiling:** flood-fill is not real matting and fails on busy or gradient backdrops.
 Upgrade path is an ML matting model.
@@ -144,19 +146,20 @@ a second mode keeps aspect-preserving auto-fit plus manual nudge. Wrap is the de
 
 ### 6.6 Export
 
-- PNG export of current view or preset angles via `renderer.domElement.toDataURL()`.
+- PNG export of current view or preset angles, named after the view.
+- When a derived back is visible (more than 45° from the front), the image carries the caption
+  "Back derived from front artwork" and `-derived` in its name.
 - Fixed **1600x1600** output: temporarily resize the renderer, render synchronously, capture,
   restore. The deliverable must not vary with the designer's window size.
 - Preset angles: Front, Back, Left, Right, 3/4.
 - Implementation constraint: the R3F canvas needs `gl={{ preserveDrawingBuffer: true }}` or
-  `toDataURL()` returns a blank image.
+  the copied image is blank.
 - No server render path.
 
 ## 7. UX requirements
 
 - Label derived back prominently. Never ship an invented back without disclosure.
-- No Pantone picker. CMYK/RGB toggle only, and it is a numeric readout — label the CMYK figures
-  approximate.
+- No Pantone picker. Show hex and CMYK as numbers only, and label the CMYK figures approximate.
 - Wrap is the default placement mode. Manual nudge still exists, but it belongs to graphic mode:
   auto-fit alone feels broken there, manual alone feels like homework.
 - Warn, don't block, on failed segmentation and on `looksBaked` uploads.
@@ -172,10 +175,10 @@ a second mode keeps aspect-preserving auto-fit plus manual nudge. Wrap is the de
 | Controls, contact shadows, GLTF (upgrade path) | @react-three/drei | MIT |
 | PSD import (deferred) | ag-psd | MIT |
 
-Mesh generation, segmentation, silhouette warp, texture compositing, base-color extraction, and PNG export use plain geometry math, Canvas 2D, and `toDataURL()`. No extra libraries.
+Mesh generation, segmentation, silhouette warp, texture compositing, base-color extraction, and PNG export use plain geometry math and Canvas 2D. No extra libraries.
 
 - **No backend, GPU farm, or database.**
-- **Hosting:** Vercel free tier.
+- **Hosting:** any static host. Vercel's free tier does not allow commercial use.
 - **R3F:** Client-only; dynamic import with `ssr: false` at the page boundary.
 
 ## 9. Locked decisions
@@ -242,12 +245,12 @@ All eight are built. **Step 4 has not passed.** What comes next is in [build-pla
 
 | Criterion | Status on 2026-12-26 |
 |---|---|
-| User can upload flat artwork (background or not) and see it wrapped onto the front panel of a 3D jersey | Works; busy backgrounds fail without a clear warning (A-10) |
-| User can orbit the jersey smoothly in the browser | Works; smoothness not measured on a real GPU |
+| User can upload flat artwork (background or not) and see it wrapped onto the front panel of a 3D jersey | Met. Busy backgrounds are not cut out, and the app says so |
+| User can orbit the jersey smoothly in the browser | Met on one Windows laptop, in three browser engines. Phones not tested |
 | User can export PNG from current view or presets | Met |
-| Derived back is labeled in the UI; side panels fill from base color with override | Partly met; the label is missing from exports (A-01), and the override also recolors the back (A-11) |
+| Derived back is labeled in the UI; side panels fill from base color with override | Met, on screen and in exports |
 | Entire flow runs client-side with no account or server dependency | Met |
-| Flat PNG on mesh passes the "client-ready" eye test (assumption 1) | **Not met** |
+| Flat PNG on mesh passes the "client-ready" eye test (assumption 1) | **Open.** The distortions from the audit are fixed, but no designer has judged it yet. See [designer-test.md](./designer-test.md) |
 
 ## 14. Out of scope (later)
 
@@ -258,12 +261,12 @@ Poster generator with live editable text, t-shirt/hoodie meshes, panel-separated
 - [ ] De-shading pipeline if users upload baked mockup renders? v1 only detects and warns via
       `looksBaked` (§6.1); it does not correct.
 - [ ] Is a T-shirt shape acceptable for v1, or must it be a basketball jersey?
-- [ ] Should exports that show the back carry a "derived" caption inside the image?
-- [ ] Light or dark interface? See [design-plan.md](./design-plan.md).
-- [ ] Add an optional back upload to v1? Some similar products (§16) give the back its own artwork. The
+- [x] Should exports that show the back carry a "derived" caption inside the image? **Yes.**
+- [x] Light or dark interface? **Light**, see [design-plan.md](./design-plan.md).
+- [x] Add an optional back upload to v1? **Yes.** Some similar products (§16) give the back its own artwork. The
       derived back would stay as the default when only a front is uploaded.
 
-Export resolution and preset angles (§6.6), and CMYK/RGB toggle behavior
+Export resolution and preset angles (§6.6), and the color readout
 (§5 story 7, §7) are resolved and recorded in those sections.
 
 ## 16. Similar products

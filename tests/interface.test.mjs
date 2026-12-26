@@ -12,7 +12,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
 
 let server, browser, close;
 before(async () => {
-  server = await serve(4124);
+  server = await serve();
   ({ browser, close } = await launch());
 });
 after(async () => {
@@ -73,8 +73,17 @@ test('the whole flow works by keyboard', async () => {
       assert.fail(`Tab never reached ${name}`);
     };
     await tabTo(/upload your design/i);
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
-    await chooser.setFiles(fixture('tank'));
+    if (process.env.BROWSER === 'firefox') {
+      // Playwright's Firefox never reports a file picker, even for a plain file input.
+      // Check that the key press reaches the input with permission to open one.
+      await page.evaluate(() => document.querySelector('input[type=file]').addEventListener('click', () => { window.allowed = navigator.userActivation.isActive; }));
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(() => window.allowed), true);
+      await page.locator('input[type=file]').first().setInputFiles(fixture('tank'));
+    } else {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+      await chooser.setFiles(fixture('tank'));
+    }
     await page.getByRole('button', { name: 'Back', exact: true }).waitFor();
     assert.match(await focused(), /replace design/i, 'focus was lost when the artwork arrived');
 
@@ -205,11 +214,14 @@ async function uploadLoad(page) {
   return page.evaluate(() => ({ freeze: Math.max(...window.tasks), reads: window.reads }));
 }
 
-test('uploading does not freeze the page', async () => {
+test('uploading does not freeze the page', async (t) => {
   let worker, fallback;
   await withPage(DESKTOP, async (page) => {
+    // Playwright's WebKit for Windows is built without it. Safari has had it since 16.4.
+    if (await page.evaluate(() => typeof OffscreenCanvas === 'undefined')) return t.skip('no canvas in workers here');
     worker = await uploadLoad(page);
   });
+  if (!worker) return;
   await withPage(DESKTOP, async (page) => {
     await page.evaluate(() => { delete window.Worker; });
     fallback = await uploadLoad(page);

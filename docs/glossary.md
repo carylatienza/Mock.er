@@ -17,7 +17,7 @@ The side panels as seen by someone facing the front of the jersey, not the weare
 _Avoid_: left side, right side (without saying whose)
 
 **Sleeve**:
-The short tube at each shoulder. It belongs to its side panel and takes that panel's colour.
+The short tube at each shoulder. It takes the side colour.
 
 **Seam**:
 The line where two panels meet.
@@ -51,7 +51,7 @@ The most common colour in the garment area of the artwork.
 _Avoid_: main colour, average colour (it is not an average)
 
 **Side colour**:
-The colour of the side panels: the base colour, unless the designer picks another.
+The colour of the sleeves and side panels: the base colour, unless the designer picks another.
 _Avoid_: accent colour
 
 **Graphic**:

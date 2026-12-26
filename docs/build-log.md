@@ -6,6 +6,16 @@ Entries before 2026-12-26 were reconstructed from commit messages. Their "Checke
 
 ---
 
+## 2026-12-26 · Phase 5: ready to ship · `build/phase-5`
+
+**Built / Fixed:** tasks 5.1, 5.3, 5.4, and P-7. Static build, security headers for three common hosts, icons, sharing image, "not found" and error pages, and a device checklist. Every document now matches the code.
+
+**Checked:** 34 of 34 unit tests and 20 of 20 browser tests in Edge, under the real security headers. The same 20 pass in Firefox 162. In WebKit 27.2, 19 pass and the freeze test is skipped, because WebKit for Windows lacks a feature it needs. Flat colours in the exports are identical in all three.
+
+**Left open:** everything that needs people. The list is in [handoff.md](./handoff.md).
+
+---
+
 ## 2026-12-26 · Phase 4: speed and coverage · `build/phase-4`
 
 **Built / Fixed:** A-14, A-18, and tasks 4.1 to 4.5. Image work runs in a Web Worker, with a fallback on the page. The jersey is only drawn when something changes.

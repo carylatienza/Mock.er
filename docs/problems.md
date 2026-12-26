@@ -105,3 +105,21 @@ Problems hit while building v1, in plain language. Newest last. Task numbers ref
 **What happened:** logos on a white background kept a one-pixel white outline on the jersey.
 
 **Fix:** pixels on the cut edge now take the colour just inside them.
+
+## 15. Dragging a colour was choppy, and the usual tool missed it
+
+**What happened:** the "long task" measurement said everything was fine, but the jersey updated only 6 times a second. The browser was converting all 4 million texture pixels on every change, outside the part that tool measures.
+
+**Fix:** the graphics card does the conversion while drawing. It now runs at about 40 frames a second with the same colours.
+
+**Watch for:** the texture in `Viewer.tsx` must stay marked `NoColorSpace`. Changing it back to sRGB looks the same and is six times slower.
+
+## 16. A test run that never ended
+
+**What happened:** three.js reports download progress with a class only browsers have. In Node the first load crashed, and the next one waited for it forever.
+
+**Fix:** the test supplies the class, and every unit test now has a one-minute limit.
+
+## 17. CI spent 8 minutes downloading a browser
+
+**Fix:** the tests use the Chrome already installed on GitHub's machines.

@@ -7,7 +7,6 @@ import type { RGB } from './color.ts';
 import { deriveBack } from './deriveBack.ts';
 import { exportName } from './exportImage.ts';
 import { NOTICES } from './notices.ts';
-import { withoutFringe } from './segment.ts';
 import { makeImageData } from './warp.ts';
 
 const done = new Map<string, Artwork>();
@@ -52,32 +51,27 @@ test('a jersey keeps its largest piece, and a logo keeps every piece', () => {
   const block = (x0: number, w: number) => { for (let y = 60; y < 140; y++) for (let x = x0; x < x0 + w; x++) img.data.set([0, 0, 120], (y * 300 + x) * 4); };
   block(40, 90);
   block(190, 60);
-  const { mask } = processArtwork(img);
-  assert.equal(mask.bbox.maxX, 129);
-  assert.equal(mask.pieces.bbox.maxX, 249);
+  const { jersey, logo } = processArtwork(img);
+  assert.deepEqual([jersey.width, logo.width], [90, 210]);
 });
 
 test('a logo keeps none of its old background around the edge', () => {
   const RED: RGB = [200, 16, 46];
-  const { image, mask } = art('logo');
-  const clean = { ...image, data: withoutFringe(image.data, mask.pieces.alpha, image.width, image.height) } as ImageData;
-  const { width, height } = image;
-  const pale = (img: ImageData) => {
-    let n = 0;
-    for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) {
-      const i = y * width + x, a = mask.pieces.alpha;
-      const onEdge = a[i] && !(a[i - 1] && a[i + 1] && a[i - width] && a[i + width]);
-      if (onEdge && !isColor(img, x, y, RED, 30)) n++;
-    }
-    return n;
-  };
-  assert.ok(pale(image) > 500, 'the fixture should have a pale edge to clean');
-  assert.equal(pale(clean), 0);
+  const { logo } = art('logo');
+  let solid = 0, pale = 0;
+  for (let y = 0; y < logo.height; y++) for (const step of [1, -1]) {
+    let x = step > 0 ? 0 : logo.width - 1;
+    while (logo.data[(y * logo.width + x) * 4 + 3] === 0) x += step;
+    solid++;
+    if (!isColor(logo, x, y, RED, 30)) pale++;
+  }
+  assert.ok(solid > 900);
+  assert.equal(pale, 0, 'pale pixels on the outline');
 });
 
 test('the derived back keeps stripes and bands, and shows no letters', () => {
   for (const name of ['tank', 'tee']) {
-    const back = deriveBack(art(name).warped, NAVY, null, P);
+    const back = art(name).derived!;
     assert.equal(count(back, CREAM), 0, `${name}: part of a letter or number reached the back`);
     for (const x of [8, 40, P - 41, P - 9]) assert.ok(isColor(back, x, Math.round(P * 0.8), GOLD), `${name}: side stripe missing at ${x}`);
     let band = 0;
@@ -85,32 +79,21 @@ test('the derived back keeps stripes and bands, and shows no letters', () => {
     assert.ok(band > P * 0.015 && band < P * 0.035, `${name}: chest band is ${band} rows`);
   }
   // The sleeveless stripe stops at the armhole. The sleeved one runs to the shoulder.
-  assert.ok(isColor(deriveBack(art('tank').warped, NAVY, null, P), 20, 60, NAVY));
-  assert.ok(isColor(deriveBack(art('tee').warped, NAVY, null, P), 20, 60, GOLD));
+  assert.ok(isColor(art('tank').derived!, 20, 60, NAVY));
+  assert.ok(isColor(art('tee').derived!, 20, 60, GOLD));
 });
 
 test('a busy pattern is left off the back instead of being cut in half', () => {
-  const { warped, baseColor } = art('pattern');
-  const back = deriveBack(warped, baseColor, null, P);
-  assert.ok(count(back, baseColor) > P * P * 0.999);
+  const { derived, baseColor } = art('pattern');
+  assert.ok(count(derived!, baseColor) > P * P * 0.999);
 });
 
 test('stripes stay on their own side of the body', () => {
   const front = makeImageData(P, P);
   for (let i = 0; i < front.data.length; i += 4) front.data.set((i / 4) % P < 60 ? [...GOLD, 255] : [...NAVY, 255], i);
-  const back = deriveBack(front, NAVY, null, P);
+  const back = deriveBack(front, NAVY, P);
   // The left of the front is the right of the back, because the back is seen from behind.
   assert.ok(isColor(back, P - 10, 700, GOLD) && isColor(back, 10, 700, NAVY));
-});
-
-test('the side colour paints the side panels and nothing else on the back', () => {
-  const { warped } = art('tank');
-  const plain = deriveBack(warped, NAVY, null, P), red = deriveBack(warped, NAVY, [200, 0, 0], P);
-  assert.ok(isColor(red, 10, 800, [200, 0, 0]) && isColor(red, P - 11, 800, [200, 0, 0]));
-  for (let y = 0; y < P; y += 7) for (let x = Math.ceil(P * 0.19); x < P * 0.81; x += 5) {
-    const i = (y * P + x) * 4;
-    assert.equal(red.data[i] - plain.data[i], 0, `the middle of the back changed at ${x}, ${y}`);
-  }
 });
 
 test('exports are named by view and marked when the back is a guess', () => {

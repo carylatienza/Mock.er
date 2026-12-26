@@ -5,9 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:jersey": "node scripts/build-jersey-glb.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test src/lib/"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",
